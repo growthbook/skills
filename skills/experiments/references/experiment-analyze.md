@@ -75,14 +75,14 @@ Fetch results, refresh the snapshot only when the cached data is over 24 hours o
 
    If the experiment is `stopped` and the organization has disabled updating results for stopped experiments, the POST returns `422` with a `warnings` array. Skip 3b and 3c and tell the user the results are frozen by an organization setting. If step 1 returned a result, report it with its `dateUpdated`. Otherwise, stop and explain that no saved result exists for the requested phase/dimension and the current setting prevents creating one. Do not resend with `ignoreWarnings`.
 
-   If the POST returns `409` with `code` `snapshot_in_progress`, another update of this experiment is already running. Poll `details.snapshotId` as in 3b when it is present, then continue to 3c. When `details.snapshotId` is absent, tell the user an update is running and to retry in a few minutes.
+   If the POST returns `409` with `code` `snapshot_in_progress`, an update of this experiment is already running, or is queued to start when the Overall Results update finishes. Poll `details.snapshotId` as in 3b when it is present, then continue to 3c. When `details.snapshotId` is absent, tell the user an update is running and to retry in a few minutes.
 
    **3b. Poll for completion.** Snapshot creation is asynchronous:
 
    ```bash
    for i in $(seq 1 60); do
      gb-call GET /api/v1/snapshots/<snapshot-id>
-     # Parse snapshot.status. Stop when it is "success" or "error"; on "error", snapshot.error says why.
+     # Parse snapshot.status. "queued" and "running" mean keep polling. Stop when it is "success" or "error"; on "error", snapshot.error says why.
      sleep 5
    done
    ```
