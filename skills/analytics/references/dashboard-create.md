@@ -9,7 +9,7 @@ Create a general (Product Analytics) dashboard: a saved page of chart tiles over
 
 A dashboard is built in a **draft**. You create the dashboard unpublished, then add its blocks to the draft one call at a time. Each chart block carries a `config` and nothing else: the call that adds it runs the chart server-side, so this workflow never runs an exploration of its own. The user can open the dashboard while it fills in, and nobody else sees it until the draft is published.
 
-It stops when the draft is built. Changing a dashboard that already has content belongs to `dashboard-edit`. A GrowthBook without drafts is the exception: step 7a creates the dashboard in one call there.
+It stops when the draft is built. Changing a dashboard that already has content belongs to `dashboard-edit`.
 
 ## Contents
 
@@ -21,7 +21,6 @@ It stops when the draft is built. Changing a dashboard that already has content 
   - 5. Look up columns and values
   - 6. Build the blocks
   - 7. Create the unpublished dashboard
-  - 7a. Without drafts: create it in one call
   - 8. Add the blocks
   - 9. Hand it over
 - Block reference
@@ -129,44 +128,7 @@ Leave `owner` out: a draft belongs to the API key's user (the router's owner rul
 
 The response is `{ "dashboard": { "id": "dash_...", ... } }`. Keep the id. A `202` here, or on any draft call, is a write waiting for a person to confirm: it carries no `dashboard.id`, so follow the router's `202` rule before going on.
 
-If the call is refused with one of the three no-drafts refusals in the router's shared conventions, nothing was created: go to **7a** instead of steps 8 and 9. Any other `400` is about the field it names; fix that and stay on this path.
-
-### 7a. Without drafts: create it in one call
-
-Only after step 7 was refused with a no-drafts refusal. Here a dashboard is created whole and is saved as soon as it exists.
-
-Send the step 7 payload with two changes: no `isDraft`, and `blocks` holding every block from step 6 in the order they should read. Ask once more first: tell the user the dashboard cannot start as a draft here, so it is saved with the sharing shown as soon as it is created.
-
-```bash
-echo '<dashboard-json>' | gb-call POST /api/v2/dashboards -
-```
-
-```json
-{
-  "title": "Growth KPIs",
-  "editLevel": "private",
-  "shareLevel": "private",
-  "enableAutoUpdates": false,
-  "projects": ["prj_abc123"],
-  "globalControls": {
-    "dateRange": { "predefined": "last30Days" },
-    "dateGranularity": "auto"
-  },
-  "blocks": [
-    {
-      "type": "metric-exploration",
-      "title": "Revenue",
-      "description": "Total revenue in the period.",
-      "layout": { "x": 0, "y": 0, "w": 8, "h": 4 },
-      "config": { "...": "a bigNumber metric config" }
-    }
-  ]
-}
-```
-
-The call runs every chart server-side and returns `{ "dashboard": { "id": "dash_...", ... } }`. `owner` follows the router's rule for a create without a draft, including an owner the user named before step 7.
-
-Report what is on the dashboard in a sentence, plus any assumption you made, and link it at `/product-analytics/dashboards/<id>`. It is not a draft, so there is no draft to publish: it is saved with the sharing you set, and with `shareLevel: "private"` only its owner can see it. Say so, and that sharing can be changed later. Stop here; steps 8 and 9 do not apply. Later changes follow `references/dashboard-edit.md`.
+If the `400` says the dashboard builder is not enabled or that a draft needs a Personal Access Token, nothing was created: stop and tell the user (the router's rule). Any other `400` is about the field it names; fix that and send it again.
 
 ### 8. Add the blocks
 
@@ -200,9 +162,9 @@ echo '{}' | gb-call POST /api/v2/dashboards/<id>/draft/publish -
 
 ## Block reference
 
-**Required top-level fields on the create call:** `title`, `editLevel`, `shareLevel`, `enableAutoUpdates`, `blocks` (`[]` on the draft create; every block in 7a). `isDraft`, `projects`, `globalControls`, `comparison`, and `owner` are optional.
+**Required top-level fields on the create call:** `title`, `editLevel`, `shareLevel`, `enableAutoUpdates`, `blocks` (send `[]`), `isDraft` (send `true`). `projects`, `globalControls` and `comparison` are optional.
 
-- `owner` — only where the router's owner rule allows it (7a). A userId (`u_...`) or the email of an organization member. A display name, an email that matches no member, and `""` are all rejected. Omit `experimentId` — a general dashboard has none, and setting it makes an experiment dashboard instead.
+- `owner` — leave it out; a draft belongs to the caller (the router's owner rule). Omit `experimentId` — a general dashboard has none, and setting it makes an experiment dashboard instead.
 
 - `editLevel` — `"private"` (only you can edit) or `"published"` (members with permission can). Default to `"private"`.
 - `shareLevel` — same two values, for viewing. Default to `"private"`; the user can publish it afterwards.
@@ -374,7 +336,6 @@ Ask only where the answer changes a block. Everywhere else, build something reas
 - `POST /api/v2/dashboards` — create the dashboard unpublished (`isDraft: true`, `blocks: []`), without `owner`
 - `POST /api/v2/dashboards/:id/draft/blocks` — add one block; runs its chart
 - `POST /api/v2/dashboards/:id/draft/publish` — publish the draft, only when the user says so
-- `POST /api/v2/dashboards` with every block and no `isDraft` — the one-call create, only on a server without drafts (7a)
 
 ## Handoffs
 
