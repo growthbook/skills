@@ -125,6 +125,19 @@ You don't invoke workflows directly — the domain skill picks one from your req
 - **Metric setup:** `metric-search` (does it exist?) → `metric-create` → `analytics-explore` (sanity-check the numbers) → `experiment-design`
 - **Dashboards:** `metric-search` → `analytics-explore` (check one chart reads right) → `dashboard-create` → `dashboard-edit` (as the questions change)
 
+## Updates and upgrading
+
+The plugin manifests carry no `version`. Updates follow commits on `main`: Claude Code compares the commit SHA (run `claude plugin update growthbook@growthbook-skills`, or turn on auto-update for the marketplace in `/plugin`), and `npx skills update` compares each skill folder's contents.
+
+**Upgrading from the 25-skill layout.** The plugin used to register one slash command per workflow. It now ships four domain skills; each workflow is chosen from your request inside its domain. Automatic invocation is unaffected, but scripted or aliased workflow commands need updating:
+
+| Was | Now |
+| --- | --- |
+| `/growthbook:flag-*` (17 commands) | `/growthbook:feature-flags`, then say what you want |
+| `/growthbook:experiment-*` (5 commands) | `/growthbook:experiments`, then say what you want |
+| `/growthbook:metric-search`, `/growthbook:analytics-explore` | `/growthbook:analytics`, then say what you want |
+| `/growthbook:gb-setup` | unchanged |
+
 ## What these skills do not do
 
 - **No datasource creation.** Connect datasources in the GrowthBook UI and reference them by ID; `metric-create` covers fact tables and fact metrics, but not the warehouse connection underneath them.
@@ -190,7 +203,6 @@ CLAUDE.md                              # authoring conventions for contributors
 .gitignore
 README.md
 LICENSE
-CHANGELOG.md
 ```
 
 ## Security & secrets

@@ -268,6 +268,16 @@ Resist the urge to add features. `scripts/README.md` lists what is **not in scop
 
 Each of these gets added only when a real skill needs it. `experiment-analyze` will probably be the first caller that justifies retry/backoff.
 
+## Versioning and releases
+
+There is none, on purpose. `.claude-plugin/plugin.json` and `.cursor-plugin/plugin.json` carry no `version`, and there is no changelog, tags, or GitHub releases. Every channel tracks `main`:
+
+- **Claude Code** falls back to the commit SHA when `version` is absent, so every commit is an update. A `version` that isn't bumped strands users on the cached copy. Don't add one back unless you also commit to bumping it on every release ([docs](https://code.claude.com/docs/en/plugins/publish.md)).
+- **`npx skills`** compares a content hash of each skill folder and never reads a manifest version.
+- **Cursor's public marketplace** reviews each update manually; `version` is optional in its schema.
+
+Every merge to `main` ships. Describe user-visible and breaking changes in the PR description; for a breaking change, also add migration notes to the README's "Updates and upgrading" section.
+
 ## Naming and lifecycle
 
 Workflow names map to **what the user is doing**, not to API endpoints:
