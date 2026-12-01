@@ -211,7 +211,7 @@ echo '{}' | gb-call POST /api/v2/dashboards/<id>/draft/publish -
 
 **Required top-level fields on the create call:** `title`, `editLevel`, `shareLevel`, `enableAutoUpdates`, `blocks` (send `[]`). `isDraft`, `projects`, `globalControls`, `comparison`, and `owner` are optional.
 
-- `owner` — a userId (`u_...`) or the email of an organization member. Omit it for the caller. A display name, an email that matches no member, and `""` are all rejected. Omit `experimentId` — a general dashboard has none, and setting it makes an experiment dashboard instead.
+- `owner` — only on the create without a draft (7a); leave it out of a draft create, which always belongs to the caller. A userId (`u_...`) or the email of an organization member. Omit it for the caller. A display name, an email that matches no member, and `""` are all rejected. Omit `experimentId` — a general dashboard has none, and setting it makes an experiment dashboard instead.
 
 - `editLevel` — `"private"` (only you can edit) or `"published"` (members with permission can). Default to `"private"`.
 - `shareLevel` — same two values, for viewing. Default to `"private"`; the user can publish it afterwards.
@@ -381,7 +381,7 @@ Ask only where the answer changes a block. Everywhere else, build something reas
 - `GET /api/v1/projects` — settle which project the dashboard belongs to
 - `GET /api/v1/fact-metrics` — find chartable metrics
 - `GET /api/v1/fact-tables` and `GET /api/v1/fact-tables/:id` — fact tables, columns, `userIdTypes`, `topValues`
-- `POST /api/v2/dashboards` — create the dashboard unpublished (`isDraft: true`, `blocks: []`), with an optional `owner`
+- `POST /api/v2/dashboards` — create the dashboard unpublished (`isDraft: true`, `blocks: []`), without `owner`
 - `POST /api/v2/dashboards/:id/draft/blocks` — add one block; runs its chart
 - `POST /api/v2/dashboards/:id/draft/publish` — publish the draft, only when the user says so
 - `POST /api/v2/dashboards` with every block and no `isDraft` — the one-call create, only on a server without drafts (7a)
