@@ -23,6 +23,7 @@ It stops when the draft is built. Changing a dashboard that already has content 
   - 7. Create the unpublished dashboard
   - 8. Add the blocks
   - 9. Hand it over
+- Without drafts
 - Block reference
 - Layout
 - Ask budget
@@ -132,6 +133,8 @@ A 400 saying the request must specify an `owner` means the API key is an organiz
 
 The response is `{ "dashboard": { "id": "dash_...", ... } }`. Keep the id.
 
+**If this call is refused because drafts are not available**, nothing was created and this GrowthBook builds dashboards the older way. That is a 400 saying the dashboard builder is not enabled, or one rejecting `isDraft` as an unrecognized key. Follow **Without drafts** below instead of steps 8 and 9. Any other 400 is about the field it names: fix that and stay on this path.
+
 ### 8. Add the blocks
 
 If the blocks share a date range and the draft does not have it yet, set it first, so each chart is run with it:
@@ -167,6 +170,50 @@ Publish only when the user says to:
 ```bash
 echo '{}' | gb-call POST /api/v2/dashboards/<id>/draft/publish -
 ```
+
+## Without drafts
+
+Some GrowthBook servers have no dashboard drafts: an older version, or one where the dashboard builder is turned off. There a dashboard is created whole, in one call, and is live as soon as it exists. Use this only after step 7 was refused for that reason.
+
+Put every block from step 6 into `blocks`, in the order they should read, and send the same payload without `isDraft`. Ask once more before sending: tell the user this GrowthBook has no drafts, so the dashboard is saved and visible with the sharing shown as soon as it is created.
+
+```bash
+echo '<dashboard-json>' | gb-call POST /api/v2/dashboards -
+```
+
+```json
+{
+  "title": "Growth KPIs",
+  "editLevel": "private",
+  "shareLevel": "private",
+  "enableAutoUpdates": false,
+  "projects": ["prj_abc123"],
+  "globalControls": {
+    "dateRange": { "predefined": "last30Days" },
+    "dateGranularity": "auto"
+  },
+  "blocks": [
+    {
+      "type": "metric-exploration",
+      "title": "Revenue",
+      "description": "Total revenue in the period.",
+      "layout": { "x": 0, "y": 0, "w": 8, "h": 4 },
+      "config": { "...": "a bigNumber metric config" }
+    },
+    {
+      "type": "metric-exploration",
+      "title": "Revenue over time",
+      "description": "Daily revenue; watch for step changes.",
+      "layout": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "config": { "...": "a line metric config" }
+    }
+  ]
+}
+```
+
+The call runs every chart server-side and returns `{ "dashboard": { "id": "dash_...", ... } }`. The `owner` rules from step 7 apply unchanged.
+
+Report what is on the dashboard in a sentence, plus any assumption you made, and link it at `/product-analytics/dashboards/<id>`. It is not a draft: it is saved with the sharing you set, and there is nothing to publish. Later changes follow **Without drafts** in `references/dashboard-edit.md`.
 
 ## Block reference
 
@@ -347,6 +394,7 @@ Ask only where the answer changes a block. Everywhere else, build something reas
 - `PUT /api/v2/dashboards/:id/draft` — set the draft's title or dashboard-wide controls
 - `POST /api/v2/dashboards/:id/draft/blocks` — add one block; runs its chart
 - `POST /api/v2/dashboards/:id/draft/publish` — publish the draft, only when the user says so
+- `POST /api/v2/dashboards` with every block and no `isDraft` — the one-call create, only on a server without drafts
 
 ## Handoffs
 
