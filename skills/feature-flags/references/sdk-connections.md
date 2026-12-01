@@ -102,6 +102,7 @@ State the connection `id`, its final state (`archived`, restored, updated, or de
 - **Archive is gated too.** `archived` is one of the settings an approval rule covers, so on a gated connection `{"archived": true}` is refused like any other change. Deleting a live connection is refused until it is archived, whether or not an approval rule covers it. Deleting an already archived connection needs no approval.
 - **A bypass role does not authorize deleting a live connection.** Only the organization setting does, as for flags; `references/flag-cleanup.md` describes the flag case.
 - **Never send `ignoreWarnings` or `skipHooks` on a publish unless the user asks.** `ignoreWarnings` acknowledges a warning, such as a webhook that references a missing secret; `skipHooks` overrides a Custom Hook rejection and needs Bypass draft approvals access for SDK connections in every project.
+- **Do not turn on `includeVisualExperiments`, `includeRedirectExperiments`, `allowCustomJs`, or `allowCrossOriginRedirects` unless the organization allows it.** A `PUT` that turns on one of these for a connection that did not already serve it returns a `400` such as `URL redirect experiments are not enabled for this organization` when the matching organization setting is off. Only an admin can change those settings, in GrowthBook under Settings; the API cannot. Tell the user and stop; do not retry or work around it.
 - **A write that changes nothing returns `200` with the unchanged connection.** Archiving an archived connection is a no-op, not an error.
 
 ## Endpoints used
