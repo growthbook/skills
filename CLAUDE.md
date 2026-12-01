@@ -270,13 +270,9 @@ Each of these gets added only when a real skill needs it. `experiment-analyze` w
 
 ## Versioning and releases
 
-There is none, on purpose. `.claude-plugin/plugin.json` and `.cursor-plugin/plugin.json` carry no `version`, and there is no changelog, tags, or GitHub releases. Every channel tracks `main`:
+Updates are rolling. Plugin manifests carry no `version`, and there is no changelog, tags, or releases; every merge to `main` ships. Don't add a `version` field to a manifest: hosts that read it only update when it changes, so a version that isn't bumped leaves users on a stale copy.
 
-- **Claude Code** falls back to the commit SHA when `version` is absent, so every commit is an update. A `version` that isn't bumped strands users on the cached copy. Don't add one back unless you also commit to bumping it on every release ([docs](https://code.claude.com/docs/en/plugins/publish.md)).
-- **`npx skills`** compares a content hash of each skill folder and never reads a manifest version.
-- **Cursor's public marketplace** reviews each update manually; `version` is optional in its schema.
-
-Every merge to `main` ships. Describe user-visible and breaking changes in the PR description; for a breaking change, also add migration notes to the README's "Updates and upgrading" section.
+Describe user-visible and breaking changes in the PR description.
 
 ## Naming and lifecycle
 
