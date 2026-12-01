@@ -50,7 +50,7 @@ A Claude Code plugin (`growthbook`) that also ships as standalone agent skills f
 ```
 skills/<domain>/SKILL.md                 ← router: description, workflow index, shared conventions
 skills/<domain>/references/<workflow>.md ← one workflow: steps, guardrails, endpoints, handoffs
-skills/<domain>/scripts/gb-call          ← symlink → ../../../scripts/gb-call (for npx-installed agents)
+skills/<domain>/scripts/gb-call          ← copy of scripts/gb-call (for npx-installed agents)
 scripts/gb-call                          ← canonical helper; Claude plugin invokes this
 .claude-plugin/                          ← plugin.json (manifest) + marketplace.json (listing)
 .cursor-plugin/                          ← plugin.json (Cursor manifest)
@@ -60,7 +60,7 @@ Four domains: `feature-flags` (17 workflows), `experiments` (6), `analytics` (3)
 
 Skills are pure markdown. The helper is the only executable code in the plugin. This is intentional — the v0.2.0 commit (`daac766`) pivoted away from MCP to keep the surface that small.
 
-The per-domain `scripts/gb-call` entries are git symlinks — edit only the canonical `scripts/gb-call`. Never create copies in skill directories.
+The per-domain `scripts/gb-call` entries are generated copies. Edit only the canonical `scripts/gb-call`, then run `node scripts/sync-gb-call.mjs` and commit the copies; `node --test scripts/gb-call.test.mjs` fails when one is stale. They must be regular files, not symlinks: `npx skills add` installs one skill directory at a time and skips any symlink that points outside it, which leaves the skill without its helper.
 
 ### Client-neutral core, client-specific adapters
 
@@ -221,7 +221,7 @@ Yes, workflows reference other domains constantly — `feature-flags` points int
 
 **Never read another domain's reference file.** No `../experiments/references/experiment-stop.md`, and no `${CLAUDE_PLUGIN_ROOT}/skills/...` path into a sibling domain. Two reasons:
 
-- **The path isn't stable across installs.** Under the plugin install everything sits at `<root>/skills/<domain>/`, so a sibling hop resolves. Under `npx skills install` a skill directory is the unit of installation and `${CLAUDE_PLUGIN_ROOT}` isn't set — which is exactly why each domain carries its own `scripts/gb-call` symlink instead of reaching for a shared one. A cross-domain file path works in one mode and silently fails in the other.
+- **The path isn't stable across installs.** Under the plugin install everything sits at `<root>/skills/<domain>/`, so a sibling hop resolves. Under `npx skills install` a skill directory is the unit of installation and `${CLAUDE_PLUGIN_ROOT}` isn't set — which is exactly why each domain carries its own `scripts/gb-call` copy instead of reaching for a shared one. A cross-domain file path works in one mode and silently fails in the other.
 - **The sibling may not be installed at all.** Someone can install `experiments` without `feature-flags`. A named skill reference degrades gracefully — the agent reports it can't find that skill. A hard file path just fails.
 
 The rule of thumb: **`references/` paths are domain-private.** Inside a domain, cross-reference by path. Across domains, cross-reference by skill name and let the host resolve it. If a cross-domain handoff feels too expensive to make the user re-enter, that's a signal the work belongs inline (option 2), not that the boundary should be pierced.

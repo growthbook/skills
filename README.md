@@ -136,7 +136,7 @@ You don't invoke workflows directly — the domain skill picks one from your req
 
 ## How it works
 
-The plugin bundles a small Node helper (`scripts/gb-call`) that handles auth, API base URL, trusted app-origin resolution, and error reporting. Each of the four skill directories also contains a `scripts/gb-call` symlink so agents installed via `npx skills install` (Cursor, Codex, etc.) can resolve it relative to the skill directory. Skills call it via Bash:
+The plugin bundles a small Node helper (`scripts/gb-call`) that handles auth, API base URL, trusted app-origin resolution, and error reporting. Each of the four skill directories also contains a copy at `scripts/gb-call` so agents installed via `npx skills install` (Cursor, Codex, etc.) can resolve it relative to the skill directory. Skills call it via Bash:
 
 ```bash
 gb-call GET /api/v2/features
@@ -156,11 +156,12 @@ See [`scripts/README.md`](scripts/README.md) for the full usage reference.
   plugin.json
 scripts/
   gb-call                              # Node REST helper (zero deps, Node 18+)
+  sync-gb-call.mjs                     # copies gb-call into each skills/<domain>/scripts/
   README.md                            # gb-call usage, config sources, error catalog
 skills/
   <domain>/
     SKILL.md                           # router: description, workflow index, shared conventions
-    scripts/gb-call                    # symlink → ../../../scripts/gb-call (for npx-installed agents)
+    scripts/gb-call                    # copy of scripts/gb-call (for npx-installed agents)
     references/<workflow>.md           # one workflow: steps, guardrails, endpoints, handoffs
 
   feature-flags/
