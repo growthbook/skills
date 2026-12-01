@@ -52,7 +52,7 @@ This returns the draft, or the published content a new draft would start from. R
 | Change | Call |
 | --- | --- |
 | Add a tile | `POST /api/v2/dashboards/<id>/draft/blocks` with `type`, `title`, `description`, `config`, and a `layout` placing it below the others. Use the `description` to say what the chart shows and what to read from it. |
-| Reconfigure, retitle, move or resize a tile | `PUT /api/v2/dashboards/<id>/draft/blocks/<blockId>` with the whole block: copy `type`, `title`, `description`, `layout` and `config` from the draft and apply the change. Leave out `id`, `uid`, `organization` and `explorerAnalysisId`. The chart is run again. |
+| Reconfigure, retitle, move or resize a tile | `PUT /api/v2/dashboards/<id>/draft/blocks/<blockId>` with the whole block: copy every field the draft returned for it and apply the change. That is `type`, `title`, `description` and `layout`, plus the fields its type carries: `config` on a chart, `content` on `markdown`, `savedQueryId` and `blockConfig` on `sql-explorer`. Leave out only `id`, `uid`, `organization` and `explorerAnalysisId`. A chart is run again. |
 | Remove a tile | `DELETE /api/v2/dashboards/<id>/draft/blocks/<blockId>` |
 | Rename the dashboard | `PUT /api/v2/dashboards/<id>/draft` with `title` |
 | Change the timeframe | `PUT /api/v2/dashboards/<id>/draft` with `globalControls.dateRange`. Only the nine `predefined` names are real; anything else is `customLookback`. Every chart that follows the dashboard's date range is run again. |
