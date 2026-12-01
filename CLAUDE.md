@@ -56,7 +56,7 @@ scripts/gb-call                          ← canonical helper; Claude plugin inv
 .cursor-plugin/                          ← plugin.json (Cursor manifest)
 ```
 
-Four domains: `feature-flags` (17 workflows), `experiments` (6), `analytics` (3), and `gb-setup` (no `references/` — it's a single workflow).
+Four domains: `feature-flags` (17 workflows), `experiments` (6), `analytics` (3), and `gb-setup` (no `references/` — it's a single workflow). `growthbook-docs` is a fifth, single-workflow skill: a read-only lookup over the docs and API reference that the domains hand off to when a workflow doesn't cover an endpoint.
 
 Skills are pure markdown. The helper is the only executable code in the plugin. This is intentional — the v0.2.0 commit (`daac766`) pivoted away from MCP to keep the surface that small.
 
