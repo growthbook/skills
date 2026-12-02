@@ -66,16 +66,16 @@ Domain skills come first for any task they cover: they carry safety gates and fo
    {
      "title": "Add a rule to a draft revision",
      "type": "api",
-     "content": "# Add a rule to a draft revision\n\nPOST /api/v2/features/{id}/revisions/{version}/rules\n…\n## Request body (required)\n- rule: one of Targeting Rule | Experiment Rule | Safe Rollout Rule; required\n- rule (Targeting Rule).coverage: type number; minimum 0; maximum 1; …",
+     "content": "# Add a rule to a draft revision\n\nPOST /api/v2/features/{id}/revisions/{version}/rules\n\nOpenAPI for this operation, with the components it references:\n\n```yaml\noperation:\n  operationId: postFeatureRevisionRuleAddV2\n  parameters: …\n  requestBody: …\ncomponents:\n  schemas: …",
      "offset": 0,
-     "totalLength": 21243,
-     "nextOffset": null
+     "totalLength": 36312,
+     "nextOffset": 19998
    }
    ```
 
    For an endpoint, `section=request` returns only the parameters and request body — usually all you need before making a call. Use `section=responses` for the response shape, or omit `section` for both. Guide pages ignore `section`.
 
-   Fields read as `- name: type …; required; enum …; description …`. Nested fields use dots, array items use `[]`, map values use `{key}`, and `field (Variant)` marks fields that only apply to one variant of a `one of`.
+   Endpoint and schema pages are a YAML block of standard OpenAPI: the `operation` (or the named schema) plus a `components` section holding every schema, parameter and response it references, so each `$ref` resolves within the same page.
 
 4. **Keep reading until `nextOffset` is null.** Long pages come in chunks. A page is complete only when `nextOffset` is `null`; until then, request the next chunk:
 
