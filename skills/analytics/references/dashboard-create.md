@@ -125,19 +125,17 @@ echo '<dashboard-json>' | gb-call POST /api/v2/dashboards -
 }
 ```
 
-Leave `owner` out. A draft always belongs to the API key's user, because only its owner can see it. If the user wants someone else to own the dashboard, build and publish it first, then reassign it as `references/dashboard-edit.md` describes under **Changes that are not part of the draft**.
-
-A `400` saying a draft needs a Personal Access Token means the key is an organization secret key, which has no user to own a draft. Tell the user. If they still want the dashboard, create it without a draft (7a) and ask who should own it.
+Leave `owner` out: a draft belongs to the API key's user (the router's owner rule).
 
 The response is `{ "dashboard": { "id": "dash_...", ... } }`. Keep the id. A `202` here, or on any draft call, is a write waiting for a person to confirm: it carries no `dashboard.id`, so follow the router's `202` rule before going on.
 
-If the call is refused with one of the two no-drafts signatures in the router's shared conventions, nothing was created: go to **7a** instead of steps 8 and 9. Any other `400` is about the field it names; fix that and stay on this path.
+If the call is refused with one of the three no-drafts refusals in the router's shared conventions, nothing was created: go to **7a** instead of steps 8 and 9. Any other `400` is about the field it names; fix that and stay on this path.
 
 ### 7a. Without drafts: create it in one call
 
-Only after step 7 was refused with a no-drafts signature, or for the secret key step 7 describes. Here a dashboard is created whole and is saved as soon as it exists.
+Only after step 7 was refused with a no-drafts refusal. Here a dashboard is created whole and is saved as soon as it exists.
 
-Put every block from step 6 into `blocks`, in the order they should read, and send the step 7 payload without `isDraft`. Ask once more first: tell the user this GrowthBook has no drafts, so the dashboard is saved with the sharing shown as soon as it is created.
+Send the step 7 payload with two changes: no `isDraft`, and `blocks` holding every block from step 6 in the order they should read. Ask once more first: tell the user the dashboard cannot start as a draft here, so it is saved with the sharing shown as soon as it is created.
 
 ```bash
 echo '<dashboard-json>' | gb-call POST /api/v2/dashboards -
@@ -146,14 +144,7 @@ echo '<dashboard-json>' | gb-call POST /api/v2/dashboards -
 ```json
 {
   "title": "Growth KPIs",
-  "editLevel": "private",
-  "shareLevel": "private",
-  "enableAutoUpdates": false,
-  "projects": ["prj_abc123"],
-  "globalControls": {
-    "dateRange": { "predefined": "last30Days" },
-    "dateGranularity": "auto"
-  },
+  "...": "the other step 7 fields, without isDraft",
   "blocks": [
     {
       "type": "metric-exploration",
@@ -161,19 +152,12 @@ echo '<dashboard-json>' | gb-call POST /api/v2/dashboards -
       "description": "Total revenue in the period.",
       "layout": { "x": 0, "y": 0, "w": 8, "h": 4 },
       "config": { "...": "a bigNumber metric config" }
-    },
-    {
-      "type": "metric-exploration",
-      "title": "Revenue over time",
-      "description": "Daily revenue; watch for step changes.",
-      "layout": { "x": 0, "y": 4, "w": 12, "h": 8 },
-      "config": { "...": "a line metric config" }
     }
   ]
 }
 ```
 
-The call runs every chart server-side and returns `{ "dashboard": { "id": "dash_...", ... } }`. Without a draft, `owner` works as on any create: leave it out for the API key's user, or send the email or `u_...` id the user named, including one they named before step 7. A `400` asking for an `owner` means a secret key, so ask who should own it and send the same payload with that `owner`.
+The call runs every chart server-side and returns `{ "dashboard": { "id": "dash_...", ... } }`. `owner` follows the router's rule for a create without a draft, including an owner the user named before step 7.
 
 Report what is on the dashboard in a sentence, plus any assumption you made, and link it at `/product-analytics/dashboards/<id>`. It is not a draft, so there is no draft to publish: it is saved with the sharing you set, and with `shareLevel: "private"` only its owner can see it. Say so, and that sharing can be changed later. Stop here; steps 8 and 9 do not apply. Later changes follow step 2a of `references/dashboard-edit.md`.
 
@@ -195,13 +179,13 @@ echo '<block-json>' | gb-call POST /api/v2/dashboards/<id>/draft/blocks -
 }
 ```
 
-The call waits for the chart's query and returns `{ "block": { "id": "dshblk_...", ... }, "draft": { ... } }`. A block whose chart cannot run fails only its own call, and the error names the field: fix it and send that block once more. If it fails again, skip it and carry on with the rest.
+The call waits for the chart's query and returns `{ "block": { "id": "dshblk_...", ... }, "draft": { ... } }`. A block whose chart cannot run fails only its own call, and the error names the field: fix it and send that block once more. If it fails again, the router's rule for a build applies: skip it and carry on with the rest.
 
 ### 9. Hand it over
 
 Report what is in the draft in a sentence, plus any block you skipped and any assumption you made, and link it at `/product-analytics/dashboards/<id>`. Say that it is a draft only its owner can see.
 
-Publish only when the user says to:
+Publish only when the user says to, and call it published, not shared: publishing leaves `shareLevel` as it is (the router's rule).
 
 ```bash
 echo '{}' | gb-call POST /api/v2/dashboards/<id>/draft/publish -
@@ -209,9 +193,9 @@ echo '{}' | gb-call POST /api/v2/dashboards/<id>/draft/publish -
 
 ## Block reference
 
-**Required top-level fields on the create call:** `title`, `editLevel`, `shareLevel`, `enableAutoUpdates`, `blocks` (send `[]`). `isDraft`, `projects`, `globalControls`, `comparison`, and `owner` are optional.
+**Required top-level fields on the create call:** `title`, `editLevel`, `shareLevel`, `enableAutoUpdates`, `blocks` (`[]` on the draft create; every block in 7a). `isDraft`, `projects`, `globalControls`, `comparison`, and `owner` are optional.
 
-- `owner` — only on the create without a draft (7a); leave it out of a draft create, which always belongs to the caller. A userId (`u_...`) or the email of an organization member. Omit it for the caller. A display name, an email that matches no member, and `""` are all rejected. Omit `experimentId` — a general dashboard has none, and setting it makes an experiment dashboard instead.
+- `owner` — only where the router's owner rule allows it (7a). A userId (`u_...`) or the email of an organization member. A display name, an email that matches no member, and `""` are all rejected. Omit `experimentId` — a general dashboard has none, and setting it makes an experiment dashboard instead.
 
 - `editLevel` — `"private"` (only you can edit) or `"published"` (members with permission can). Default to `"private"`.
 - `shareLevel` — same two values, for viewing. Default to `"private"`; the user can publish it afterwards.
@@ -363,11 +347,10 @@ Ask only where the answer changes a block. Everywhere else, build something reas
 ## Guardrails
 
 - **Create on `/api/v2/dashboards`, never `/api/v1/dashboards`.** The v1 create is deprecated and ignores `owner`. With a secret key it saves a dashboard that has no owner at all.
-- **`owner` is the user's call, never yours.** A draft belongs to the API key's user, so leave it out on the draft create and reassign after publishing if the user names someone else. Never fill it with the current user's email or a guess. When the API asks for one, ask the user. The new owner must be a member who can manage the dashboard, and a private dashboard is visible only to its owner, so say who will be able to see it when you set someone else.
 - **Create it unpublished and empty, then one block per call.** `isDraft: true` and `blocks: []` on the create, then `POST /api/v2/dashboards/<id>/draft/blocks` for each block in reading order. Do not POST explorations first; the block call runs the chart.
 - **Say what the dashboard will contain, then get a yes, before creating it.** Lead with the name and where it lands, then one bullet per tile — chart type, metric, timeframe — in the words the user would use.
 - **`explorerAnalysisId` is the server's to fill.** Omit it on every chart block you have not run yourself.
-- **A chart that cannot run fails only its own call.** The other blocks stay in the draft, and the error names the field. Change what the message names and send that block again once; a payload that repeats a rejected field fails identically. If it fails a second time, skip the block and tell the user which one and why.
+- **A chart that cannot run fails only its own call.** The other blocks stay in the draft, and the error names the field. The router says what to do when it fails again.
 - **A failed comparison does not fail the block.** Only a chart's primary query does. A block whose compare-to-previous-period run fails is saved without the comparison, so the tile lands showing a single series — say so rather than reporting the comparison as built.
 - **One datasource per chart.** Every metric in a chart's `values[]`, every fact table, and every raw table must belong to that chart's own `config.datasource`, or the run fails. Different tiles may use different ones.
 - **Always set `unit` explicitly** on each `dataset.values[]` entry, never on the config, which rejects it: `userIdTypes[0]` for `mean`, `proportion`, `retention`, and `dailyParticipation`; `null` for `ratio` and `quantile`. A missing unit is not backfilled — it silently switches to event-level aggregation.

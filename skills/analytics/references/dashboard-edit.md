@@ -48,50 +48,52 @@ gb-call GET /api/v2/dashboards/<id>/draft
 
 This returns `{ "draft": { "version", "title", "globalControls", "blocks": [...] } }`: the draft, or the published content a new draft would start from. Reading never creates a draft. Your first write does. Each block carries its `id`, `layout`, and — on a chart block — its `config`. Read it in the same turn you change it; block ids from an earlier turn may be gone.
 
-If the call is refused with one of the two no-drafts signatures in the router's shared conventions, go to **2a** instead of steps 3 and 4. On a `404`, run `GET /api/v1/dashboards/<id>` before deciding: if it returns the dashboard, this server has no draft routes and that response is 2a's read; if it fails too, the dashboard is missing or not yours to read, so stop.
+If the call is refused with one of the no-drafts refusals in the router's shared conventions, go to **2a** instead of steps 3 and 4. On a `404`, run `GET /api/v1/dashboards/<id>` before deciding: if it returns the dashboard, this server has no draft routes and that response is 2a's read; if it fails too, the dashboard is missing or not yours to read, so stop.
 
 ### 2a. Without drafts: read, change, write back
 
-Only after step 2 was refused with a no-drafts signature. Here a change is written straight to the saved dashboard and everyone with access sees it at once, so read it in the same turn and confirm before the write.
+Only after step 2 was refused with a no-drafts refusal. Here a change is written straight to the saved dashboard and everyone with access sees it at once. Steps 3 and 4 do not apply.
 
-**Read it.**
+1. **Read it**, in the same turn as the write.
 
-```bash
-gb-call GET /api/v1/dashboards/<id>
-```
+   ```bash
+   gb-call GET /api/v1/dashboards/<id>
+   ```
 
-Capture `title`, `projects`, `globalControls`, `comparison`, and the full `blocks` array. Each stored block carries `id`, `uid`, `organization`, `layout`, and — on a chart block — `explorerAnalysisId` and `config`.
+   Capture `title`, `projects`, `globalControls`, `comparison`, and the full `blocks` array. Each stored block carries `id`, `uid`, `organization`, `layout`, and — on a chart block — `explorerAnalysisId` and `config`.
 
-**Build the block list.** The update's `blocks` replaces the list outright, so it is the dashboard the user ends up with, and a tile you leave out is deleted. What to send for each tile differs from the draft path:
+2. **Build the update.** `blocks` replaces the list outright, so it is the dashboard the user ends up with, and a tile you leave out is deleted. What to send for each tile differs from the draft path:
 
-- **Keeping a tile unchanged** → `{ "id": "dshblk_…" }`. The id alone keeps its config, its position and its last result.
-- **Changing a tile** → the full block copied from the `GET` with the change applied, `organization` and `uid` included. This call validates a saved block whole, so an `id` with a partial block is rejected.
-- **Changing a chart's `config`** → also drop that block's `explorerAnalysisId`, so the write runs it again. Leave `comparisonExplorerAnalysisId` alone; the write keeps only its own comparison run.
-- **Adding a tile** → a new block with `type`, `title`, `description`, `config` and a `layout` below the others, and no `explorerAnalysisId`.
+   - **Keeping a tile unchanged** → `{ "id": "dshblk_…" }`. The id alone keeps its config, its position and its last result.
+   - **Changing a tile** → the full block copied from the `GET` with the change applied, `organization` and `uid` included. This call validates a saved block whole, so an `id` with a partial block is rejected.
+   - **Changing a chart's `config`** → also drop that block's `explorerAnalysisId`, so the write runs it again. Leave `comparisonExplorerAnalysisId` alone; the write keeps only its own comparison run.
+   - **Adding a tile** → a new block with `type`, `title`, `description`, `config` and a `layout` below the others, and no `explorerAnalysisId`.
 
-An id that is not on the dashboard, or one listed twice, is rejected. The `markdown` rule in step 3 applies here too: carry each one through unchanged.
+   An id that is not on the dashboard, or one listed twice, is rejected. Carry every `markdown` block through unchanged unless the user asks otherwise.
 
-Every other field is optional and keeps its saved value when left out. Send `title` to rename, the captured `globalControls` with its `dateRange` changed for the timeframe, and `comparison` to turn comparison on. Leave `blocks` out entirely when no tile changes. Never send `owner` here.
+   Every other field is optional and keeps its saved value when left out. Send `title` to rename, the captured `globalControls` with its `dateRange` changed for the timeframe, and `comparison` to turn comparison on. Leave `blocks` out entirely when no tile changes. Never send `owner` or `ownerEmail` here, and never copy them from the read.
 
-**Write it back.** Show the user which tiles are added, removed or changed and which settings change, say it takes effect at once for everyone with access, and get a yes. Then:
+3. **Confirm, then write.** Show the user which tiles are added, removed or changed and which settings change, say it takes effect at once for everyone with access, and get a yes.
 
-```bash
-echo '<update-json>' | gb-call PUT /api/v1/dashboards/<id> -
-```
+   ```bash
+   echo '<update-json>' | gb-call PUT /api/v1/dashboards/<id> -
+   ```
 
-```json
-{
-  "globalControls": {
-    "dateRange": { "predefined": "last90Days" },
-    "dateGranularity": "auto"
-  },
-  "blocks": [{ "id": "dshblk_a" }, { "id": "dshblk_b" }]
-}
-```
+   ```json
+   {
+     "globalControls": {
+       "dateRange": { "predefined": "last90Days" },
+       "dateGranularity": "auto"
+     },
+     "blocks": [{ "id": "dshblk_a" }, { "id": "dshblk_b" }]
+   }
+   ```
 
-A new date range re-runs every chart enrolled in it, and a new `comparison` re-runs every chart. Those re-runs are best effort: a tile whose query fails keeps its previous result and nothing in the response says which, so tell the user the tiles will refresh and to say if one still shows the old window.
+   A `409` follows the router's rule: read the dashboard again and re-apply the change; never re-send the same body.
 
-Report what changed in a sentence and say it is live. Stop here; steps 3 and 4 do not apply.
+   A new date range re-runs every chart enrolled in it, and a new `comparison` re-runs every chart. Those re-runs are best effort: a tile whose query fails keeps its previous result and nothing in the response says which, so tell the user the tiles will refresh and to say if one still shows the old window.
+
+   Report what changed in a sentence and say it is live.
 
 ### 3. Apply the change
 
@@ -101,7 +103,8 @@ Report what changed in a sentence and say it is live. Stop here; steps 3 and 4 d
 | Reconfigure, retitle, move or resize a tile | `PUT /api/v2/dashboards/<id>/draft/blocks/<blockId>` with the whole block: copy every field the draft returned for it and apply the change. That is `type`, `title`, `description` and `layout`, plus the fields its type carries: `config` on a chart, `content` on `markdown`, `savedQueryId` and `blockConfig` on `sql-explorer`. Leave out only `id`, `uid`, `organization`, `explorerAnalysisId` and `comparisonExplorerAnalysisId`. A chart is run again. |
 | Remove a tile | `DELETE /api/v2/dashboards/<id>/draft/blocks/<blockId>` |
 | Rename the dashboard | `PUT /api/v2/dashboards/<id>/draft` with `title` |
-| Change the timeframe | `PUT /api/v2/dashboards/<id>/draft` with `globalControls.dateRange`. Only the nine `predefined` names are real; anything else is `customLookback`. Every chart that follows the dashboard's date range is run again. |
+| Change the timeframe | `PUT /api/v2/dashboards/<id>/draft` with the whole `globalControls` from the draft `GET` and only its `dateRange` changed. The call replaces `globalControls`, so sending `dateRange` alone drops the granularity and filters. Only the nine `predefined` names are real; anything else is `customLookback`. Every chart that follows the dashboard's date range is run again. |
+| Turn comparison on or off | Not available through the draft: `PUT /api/v2/dashboards/<id>/draft` takes only `title` and `globalControls`. Tell the user to change it with the comparison control on the dashboard in GrowthBook. Do not try `PUT /api/v1/dashboards/<id>`; it is refused while a draft exists. |
 
 ```bash
 echo '<block-json>' | gb-call PUT /api/v2/dashboards/<id>/draft/blocks/<blockId> -
@@ -117,7 +120,7 @@ For block shapes, the config schema, and the layout arithmetic, read `references
 
 Report the change in a sentence: tiles added, removed or reconfigured, and anything dashboard-wide such as the date range. Say it is in the draft and that viewers still see the published version.
 
-Publish only when the user says to:
+Publish only when the user says to, and call it published, not shared: publishing leaves `shareLevel` as it is (the router's rule).
 
 ```bash
 echo '{}' | gb-call POST /api/v2/dashboards/<id>/draft/publish -
@@ -133,17 +136,15 @@ Ownership, sharing and deletion act on the dashboard itself, straight away, with
 
 ## Guardrails
 
-These are for the draft path. Step 2a states its own rules where they differ.
-
 - **Edit the draft, never the published dashboard's blocks.** Do not send `blocks`, `title` or `globalControls` to `PUT /api/v1/dashboards/<id>`. That writes straight to what viewers see and skips the draft. The one exception is a server without drafts, where step 2a uses that call because there is no other.
-- **Read the draft before you change it.** `GET` it in the same turn as the write, and take block ids from that response.
-- **A block is replaced whole.** A `PUT` on a block is the full block, not a patch. Copy it from the draft and change only what was asked.
-- **A chart that cannot run fails only its own call.** Nothing else in the draft changes, and the error names the field. Fix it and send that block again once. If it fails a second time, stop and tell the user rather than guessing another value.
-- **A `409` means the draft was published or discarded while you were working.** `GET` the draft again to see what it holds now, and re-apply the change; the next write starts a new draft.
+- **Read before you change.** `GET` the draft (or, in 2a, the dashboard) in the same turn as the write, and take block ids from that response.
+- **Know what a block write replaces.** On the draft path a `PUT` on a block is the full block, not a patch: copy it from the draft and change only what was asked. In 2a the whole block list is replaced, and a tile you are keeping is sent as its id alone.
+- **A chart that cannot run fails only its own call**, and the error names the field. The router says what to do when it fails again.
+- **A `409` is never fixed by re-sending.** The router says what each one means; a draft is never discarded to get a write through.
 - **The closed `predefined` list applies twice here**: to `globalControls.dateRange` and to each block's `config.dateRange`. The names are in the router's shared conventions; anything outside them is `customLookback`, so six months is `{ "predefined": "customLookback", "lookbackValue": 6, "lookbackUnit": "month" }` in both places.
 - **Charts cost money and time.** Adding or replacing a chart block runs a real warehouse query, and changing the date range re-runs every chart that follows it. Change only what the user asked for.
-- **Never send `owner` unless the user asked to change the owner.** An admin's write with a wrong `owner` silently reassigns the dashboard.
-- **Renaming a tile is not renaming the dashboard.** A block's `title` is the tile heading; the draft's `title` is the page name.
+- **Never send `owner` unless the user asked to change the owner** (the router's owner rule).
+- **Renaming a tile is not renaming the dashboard.** A block's `title` is the tile heading; the dashboard's `title` is the page name.
 
 ## Endpoints used
 
