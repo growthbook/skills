@@ -78,4 +78,5 @@ GrowthBook rate-limits at 60 rpm. `flag-search` and `flag-graph` fan out across 
 
 - The **experiments** skill — designing, launching, analyzing, or stopping an A/B test. A flag's experiment-ref rule is this skill's business; the experiment itself is not.
 - The **analytics** skill — charting product data or browsing metrics and fact tables.
+- The **growthbook-docs** skill — when a workflow here doesn't cover the endpoint, field, or enum value you need, or a call fails with an error you can't explain. Look it up instead of guessing the payload.
 - **gb-setup** — when `gb-call` reports a missing or invalid `GB_API_KEY`.
