@@ -140,7 +140,7 @@ Ownership, sharing and deletion act on the dashboard itself, straight away, with
 - **Read before you change.** `GET` the draft (or, in 2a, the dashboard) in the same turn as the write, and take block ids from that response.
 - **Know what a block write replaces.** On the draft path a `PUT` on a block is the full block, not a patch: copy it from the draft and change only what was asked. In 2a the whole block list is replaced, and a tile you are keeping is sent as its id alone.
 - **A chart that cannot run fails only its own call**, and the error names the field. The router says what to do when it fails again.
-- **A `409` is never fixed by re-sending.** The router says what each one means; a draft is never discarded to get a write through.
+- **After a `409`, read again before sending again.** The router says what each one means; a draft is never discarded to get a write through.
 - **The closed `predefined` list applies twice here**: to `globalControls.dateRange` and to each block's `config.dateRange`. The names are in the router's shared conventions; anything outside them is `customLookback`, so six months is `{ "predefined": "customLookback", "lookbackValue": 6, "lookbackUnit": "month" }` in both places.
 - **Charts cost money and time.** Adding or replacing a chart block runs a real warehouse query, and changing the date range re-runs every chart that follows it. Change only what the user asked for.
 - **Never send `owner` unless the user asked to change the owner** (the router's owner rule).

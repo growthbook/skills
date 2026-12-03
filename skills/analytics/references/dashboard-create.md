@@ -144,7 +144,14 @@ echo '<dashboard-json>' | gb-call POST /api/v2/dashboards -
 ```json
 {
   "title": "Growth KPIs",
-  "...": "the other step 7 fields, without isDraft",
+  "editLevel": "private",
+  "shareLevel": "private",
+  "enableAutoUpdates": false,
+  "projects": ["prj_abc123"],
+  "globalControls": {
+    "dateRange": { "predefined": "last30Days" },
+    "dateGranularity": "auto"
+  },
   "blocks": [
     {
       "type": "metric-exploration",
@@ -159,7 +166,7 @@ echo '<dashboard-json>' | gb-call POST /api/v2/dashboards -
 
 The call runs every chart server-side and returns `{ "dashboard": { "id": "dash_...", ... } }`. `owner` follows the router's rule for a create without a draft, including an owner the user named before step 7.
 
-Report what is on the dashboard in a sentence, plus any assumption you made, and link it at `/product-analytics/dashboards/<id>`. It is not a draft, so there is no draft to publish: it is saved with the sharing you set, and with `shareLevel: "private"` only its owner can see it. Say so, and that sharing can be changed later. Stop here; steps 8 and 9 do not apply. Later changes follow step 2a of `references/dashboard-edit.md`.
+Report what is on the dashboard in a sentence, plus any assumption you made, and link it at `/product-analytics/dashboards/<id>`. It is not a draft, so there is no draft to publish: it is saved with the sharing you set, and with `shareLevel: "private"` only its owner can see it. Say so, and that sharing can be changed later. Stop here; steps 8 and 9 do not apply. Later changes follow `references/dashboard-edit.md`.
 
 ### 8. Add the blocks
 
