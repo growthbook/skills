@@ -64,4 +64,5 @@ Note that explorations execute real warehouse queries, so they cost the user mon
 
 - The **experiments** skill — when the question is an A/B test readout, or when a chart surfaces something worth testing.
 - The **feature-flags** skill — when the user pivots to shipping or gating the thing the data is about.
+- The **growthbook-docs** skill — when a workflow here doesn't cover the endpoint, field, or enum value you need, or a call fails with an error you can't explain. Look it up instead of guessing the payload.
 - **gb-setup** — when `gb-call` reports a missing or invalid `GB_API_KEY`.
