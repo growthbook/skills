@@ -125,6 +125,10 @@ You don't invoke workflows directly — the domain skill picks one from your req
 - **Metric setup:** `metric-search` (does it exist?) → `metric-create` → `analytics-explore` (sanity-check the numbers) → `experiment-design`
 - **Dashboards:** `metric-search` → `analytics-explore` (check one chart reads right) → `dashboard-create` → `dashboard-edit` (as the questions change)
 
+## Updates
+
+Updates are rolling: every change merged to `main` ships, with no version numbers or release tags. Use your agent's normal plugin or skill update command to pick up the latest.
+
 ## What these skills do not do
 
 - **No datasource creation.** Connect datasources in the GrowthBook UI and reference them by ID; `metric-create` covers fact tables and fact metrics, but not the warehouse connection underneath them.
@@ -190,7 +194,6 @@ CLAUDE.md                              # authoring conventions for contributors
 .gitignore
 README.md
 LICENSE
-CHANGELOG.md
 ```
 
 ## Security & secrets

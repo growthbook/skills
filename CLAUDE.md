@@ -268,6 +268,12 @@ Resist the urge to add features. `scripts/README.md` lists what is **not in scop
 
 Each of these gets added only when a real skill needs it. `experiment-analyze` will probably be the first caller that justifies retry/backoff.
 
+## Versioning and releases
+
+Updates are rolling. Plugin manifests carry no `version`, and there is no changelog, tags, or releases; every merge to `main` ships. Don't add a `version` field to a manifest: hosts that read it only update when it changes, so a version that isn't bumped leaves users on a stale copy.
+
+Describe user-visible and breaking changes in the PR description.
+
 ## Naming and lifecycle
 
 Workflow names map to **what the user is doing**, not to API endpoints:
