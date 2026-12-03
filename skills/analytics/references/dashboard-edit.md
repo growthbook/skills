@@ -5,9 +5,9 @@ description: Change a GrowthBook Analytics dashboard that already exists — add
 
 # dashboard-edit
 
-Changes go into the dashboard's **draft**, one block at a time. Viewers keep seeing the published dashboard until the draft is published, so an edit is safe to make and easy for the user to check first.
+Where the GrowthBook has drafts (the router's rule says how you know), changes go into the dashboard's **draft**, one block at a time. Viewers keep seeing the published dashboard until the draft is published, so an edit is safe to make and easy for the user to check first.
 
-Each call changes one thing. There is no block list to send back, so a tile you do not touch cannot be lost. A GrowthBook without drafts is the exception: step 2a covers it, and there the block list is sent back whole.
+Each call changes one thing. There is no block list to send back, so a tile you do not touch cannot be lost. Everywhere else, step 2a applies, and there the block list is sent back whole.
 
 ## Contents
 
@@ -42,17 +42,19 @@ A dashboard with an `experimentId` belongs to that experiment and is edited on t
 
 ### 2. Open its draft
 
+Only when you were told this GrowthBook has dashboard drafts (the router's rule). Otherwise skip to **2a**.
+
 ```bash
 gb-call GET /api/v2/dashboards/<id>/draft
 ```
 
 This returns `{ "draft": { "version", "title", "globalControls", "blocks": [...] } }`: the draft, or the published content a new draft would start from. Reading never creates a draft. Your first write does. Each block carries its `id`, `layout`, and — on a chart block — its `config`. Read it in the same turn you change it; block ids from an earlier turn may be gone.
 
-If the call is refused with one of the no-drafts refusals in the router's shared conventions, go to **2a** instead of steps 3 and 4. On a `404`, run `GET /api/v1/dashboards/<id>` before deciding: if it returns the dashboard, this server has no draft routes and that response is 2a's read; if it fails too, the dashboard is missing or not yours to read, so stop.
+If the `400` says the dashboard builder is not enabled, go to **2a** instead of steps 3 and 4. A `404` means the dashboard is missing or not yours to read: stop.
 
 ### 2a. Without drafts: read, change, write back
 
-Only after step 2 was refused with a no-drafts refusal. Here a change is written straight to the saved dashboard and everyone with access sees it at once. Steps 3 and 4 do not apply.
+The path whenever you were not told this GrowthBook has dashboard drafts. Here a change is written straight to the saved dashboard and everyone with access sees it at once. Steps 3 and 4 do not apply.
 
 1. **Read it**, in the same turn as the write.
 
@@ -136,7 +138,7 @@ Ownership, sharing and deletion act on the dashboard itself, straight away, with
 
 ## Guardrails
 
-- **Edit the draft, never the published dashboard's blocks.** Do not send `blocks`, `title` or `globalControls` to `PUT /api/v1/dashboards/<id>`. That writes straight to what viewers see and skips the draft. The one exception is a server without drafts, where step 2a uses that call because there is no other.
+- **Edit the draft, never the published dashboard's blocks.** Do not send `blocks`, `title` or `globalControls` to `PUT /api/v1/dashboards/<id>`. That writes straight to what viewers see and skips the draft. The one exception is when drafts are not in use, where step 2a uses that call because there is no other.
 - **Read before you change.** `GET` the draft (or, in 2a, the dashboard) in the same turn as the write, and take block ids from that response.
 - **Know what a block write replaces.** On the draft path a `PUT` on a block is the full block, not a patch: copy it from the draft and change only what was asked. In 2a the whole block list is replaced, and a tile you are keeping is sent as its id alone.
 - **A chart that cannot run fails only its own call**, and the error names the field. The router says what to do when it fails again.
@@ -155,7 +157,7 @@ Ownership, sharing and deletion act on the dashboard itself, straight away, with
 - `PUT /api/v2/dashboards/:id/draft/blocks/:blockId` — replace one block; runs its chart
 - `DELETE /api/v2/dashboards/:id/draft/blocks/:blockId` — remove one block
 - `POST /api/v2/dashboards/:id/draft/publish` — publish the draft, only when the user says so
-- `GET /api/v1/dashboards/:id` and `PUT /api/v1/dashboards/:id` — read the dashboard and change its owner or sharing, only when the user asks; and read and write the whole dashboard on a server without drafts (2a)
+- `GET /api/v1/dashboards/:id` and `PUT /api/v1/dashboards/:id` — read the dashboard and change its owner or sharing, only when the user asks; and read and write the whole dashboard when drafts are not in use (2a)
 - `DELETE /api/v1/dashboards/:id` — delete a dashboard, when the user explicitly asks for that
 - `GET /api/v1/fact-metrics` and `GET /api/v1/fact-tables/:id` — when the change needs a metric or column the conversation has not resolved
 

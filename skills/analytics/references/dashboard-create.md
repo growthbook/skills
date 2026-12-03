@@ -7,9 +7,9 @@ description: Build a new GrowthBook Analytics dashboard from a goal or a set of 
 
 Create a general (Product Analytics) dashboard: a saved page of chart tiles over the metrics and fact tables the organization already has.
 
-A dashboard is built in a **draft**. You create the dashboard unpublished, then add its blocks to the draft one call at a time. Each chart block carries a `config` and nothing else: the call that adds it runs the chart server-side, so this workflow never runs an exploration of its own. The user can open the dashboard while it fills in, and nobody else sees it until the draft is published.
+Where the GrowthBook has drafts (the router's rule says how you know), a dashboard is built in a **draft**. You create the dashboard unpublished, then add its blocks to the draft one call at a time. Each chart block carries a `config` and nothing else: the call that adds it runs the chart server-side, so this workflow never runs an exploration of its own. The user can open the dashboard while it fills in, and nobody else sees it until the draft is published.
 
-It stops when the draft is built. Changing a dashboard that already has content belongs to `dashboard-edit`. A GrowthBook without drafts is the exception: step 7a creates the dashboard in one call there.
+It stops when the draft is built. Changing a dashboard that already has content belongs to `dashboard-edit`. Everywhere else, step 7a creates the dashboard in one call.
 
 ## Contents
 
@@ -103,6 +103,8 @@ Each chart explains itself. Put one or two sentences in its `description`, which
 
 ### 7. Create the unpublished dashboard
 
+Only when you were told this GrowthBook has dashboard drafts (the router's rule). Otherwise skip to **7a**.
+
 Say what the dashboard will contain and get a yes, then create it empty and unpublished:
 
 ```bash
@@ -129,13 +131,13 @@ Leave `owner` out: a draft belongs to the API key's user (the router's owner rul
 
 The response is `{ "dashboard": { "id": "dash_...", ... } }`. Keep the id. A `202` here, or on any draft call, is a write waiting for a person to confirm: it carries no `dashboard.id`, so follow the router's `202` rule before going on.
 
-If the call is refused with one of the three no-drafts refusals in the router's shared conventions, nothing was created: go to **7a** instead of steps 8 and 9. Any other `400` is about the field it names; fix that and stay on this path.
+If the `400` says the dashboard builder is not enabled or that a draft needs a Personal Access Token, nothing was created: go to **7a** instead of steps 8 and 9. Any other `400` is about the field it names; fix that and stay on this path.
 
 ### 7a. Without drafts: create it in one call
 
-Only after step 7 was refused with a no-drafts refusal. Here a dashboard is created whole and is saved as soon as it exists.
+The path whenever you were not told this GrowthBook has dashboard drafts. Here a dashboard is created whole and is saved as soon as it exists.
 
-Send the step 7 payload with two changes: no `isDraft`, and `blocks` holding every block from step 6 in the order they should read. Ask once more first: tell the user the dashboard cannot start as a draft here, so it is saved with the sharing shown as soon as it is created.
+Send the step 7 payload with two changes: no `isDraft`, and `blocks` holding every block from step 6 in the order they should read. First say what the dashboard will contain and that it is saved with the sharing shown as soon as it is created, and get a yes.
 
 ```bash
 echo '<dashboard-json>' | gb-call POST /api/v2/dashboards -
@@ -354,7 +356,7 @@ Ask only where the answer changes a block. Everywhere else, build something reas
 ## Guardrails
 
 - **Create on `/api/v2/dashboards`, never `/api/v1/dashboards`.** The v1 create is deprecated and ignores `owner`. With a secret key it saves a dashboard that has no owner at all.
-- **Create it unpublished and empty, then one block per call.** `isDraft: true` and `blocks: []` on the create, then `POST /api/v2/dashboards/<id>/draft/blocks` for each block in reading order. Do not POST explorations first; the block call runs the chart.
+- **With drafts, create it unpublished and empty, then one block per call.** `isDraft: true` and `blocks: []` on the create, then `POST /api/v2/dashboards/<id>/draft/blocks` for each block in reading order. Do not POST explorations first; the block call runs the chart.
 - **Say what the dashboard will contain, then get a yes, before creating it.** Lead with the name and where it lands, then one bullet per tile — chart type, metric, timeframe — in the words the user would use.
 - **`explorerAnalysisId` is the server's to fill.** Omit it on every chart block you have not run yourself.
 - **A chart that cannot run fails only its own call.** The other blocks stay in the draft, and the error names the field. The router says what to do when it fails again.
@@ -374,7 +376,7 @@ Ask only where the answer changes a block. Everywhere else, build something reas
 - `POST /api/v2/dashboards` — create the dashboard unpublished (`isDraft: true`, `blocks: []`), without `owner`
 - `POST /api/v2/dashboards/:id/draft/blocks` — add one block; runs its chart
 - `POST /api/v2/dashboards/:id/draft/publish` — publish the draft, only when the user says so
-- `POST /api/v2/dashboards` with every block and no `isDraft` — the one-call create, only on a server without drafts (7a)
+- `POST /api/v2/dashboards` with every block and no `isDraft` — the one-call create, when drafts are not in use (7a)
 
 ## Handoffs
 
