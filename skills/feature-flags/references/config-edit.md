@@ -48,7 +48,7 @@ Each response holds the `revision` and its `version`, plus `warnings` when the i
 
 ### 3. Handle a rejected write
 
-The API checks each write against what the draft would publish: its own schema, parent, mixins, and `extensible` setting, not the live Config. A `400` names the field and what is wrong. When the write was the first call on `new`, the draft it opened is discarded. Fix the request by cause:
+The API checks each write against what the draft would publish: its own schema, parent, mixins, and `extensible` setting, not the live Config. A value that doesn't match the schema returns `422` with a `warnings` array listing each mismatch; any other rejection returns `400` and names the field. When the write was the first call on `new`, the draft it opened is discarded. Fix the request by cause:
 
 - **The value sets a key the schema doesn't declare** (and the Config does not allow extra fields). Ask the user whether to declare it. If yes, resend the value with `"inferUndeclaredFields": true`. That adds an optional field, inferred from its value, for each undeclared top-level key; it never changes an existing field and skips keys that hold a `@const:` or `@config:` reference. Each added field comes back in `warnings` with `code: "inferred-field"`.
 - **The value no longer fits a field's type, or sets a field you are removing.** Send one `PUT .../schema` with both `schema` and `value`. A schema write alone is checked against the old value, and a value write alone against the old schema, so a retype or removal fails as two calls.
@@ -85,7 +85,7 @@ State the Config `key`, the published `version`, the fields that changed, and an
 ## Guardrails
 
 - **Thread the `version`; send `new` only for the first write.** Unlike feature flags, `new` on a Config always opens another draft and never reuses an existing one. Sending it for every call leaves one draft per field.
-- **Never send `ignoreWarnings`, `skipSchemaValidation`, or `skipHooks` unless the user asks.** They override publish checks, and `skipSchemaValidation` and `skipHooks` need Bypass draft approvals access.
+- **Never send `ignoreWarnings`, `skipSchemaValidation`, or `skipHooks` unless the user asks.** They override publish checks, and `skipSchemaValidation` and `skipHooks` need Bypass draft approvals access. On a draft write, `ignoreWarnings` keeps a value the schema rejects in the draft; publishing checks the schema again and is blocked by a `schema-validation` gate. A draft set to publish on approval or at a scheduled time refuses the write with `400` instead.
 - **Do not publish a value that fails the schema by editing the schema to match.** Ask the user whether the value or the schema is wrong first.
 - **Only a draft in `draft`, `pending-review`, `approved`, or `changes-requested` status can be edited.** A write to a `merged` or `discarded` revision returns `400`.
 
