@@ -6,7 +6,7 @@ allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/scripts/gb-call *)
 
 # growthbook-docs
 
-Look things up in the GrowthBook docs (docs.growthbook.io) and the REST API reference, through the GrowthBook server. One search covers both guides and API endpoints. Read-only: nothing here changes anything in GrowthBook.
+Look things up in the GrowthBook docs (docs.growthbook.io) and the REST API reference, through the GrowthBook server. One search covers both guides and API endpoints. Searching and reading pages never change anything in GrowthBook; a write you find through the docs goes through the domain skill's workflow, or the user's explicit confirmation when no workflow covers it.
 
 Resolve the bundled helper for the current client before using it: under the Claude Code plugin it is `${CLAUDE_PLUGIN_ROOT}/scripts/gb-call`; under a standalone Agent Skills install it is `scripts/gb-call` relative to this skill directory. Substitute that resolved command wherever an example below says `gb-call`.
 
@@ -85,10 +85,12 @@ Domain skills come first for any task they cover: they carry safety gates and fo
 
    Stop early only once you've found what you need, and say so if you answer from a partial read.
 
-5. **Answer or act.** If the user asked about their own GrowthBook data and you found a `GET` endpoint that returns it, call it and answer with the data — don't tell them where to find it instead. For anything that writes, use the domain skill's workflow when one exists; otherwise confirm the call with the user before making it. Link the `url` of each page you relied on so the user can check it.
+5. **Answer or act.** If the user asked about their own GrowthBook data and you found a `GET` endpoint that returns it, call it and answer with the data — don't tell them where to find it instead. For anything that writes, use the domain skill's workflow when one exists; otherwise show the user the exact method, path and body and get their confirmation immediately before making the call. Link the `url` of each page you relied on so the user can check it.
 
 ## Guardrails
 
+- **Never write without a workflow or a confirmation.** No POST, PUT, PATCH or DELETE from this skill unless the domain skill's workflow covers it or the user confirmed that exact call just before it's made.
+- **Don't surface secrets from responses.** Some endpoints return SDK keys, webhook signing secrets or data source credentials. Report only the fields the user asked about, and never repeat a secret value.
 - **An empty result from a narrow endpoint isn't an empty history.** Say which endpoint you checked; if the user's question is broader than that endpoint, find the broader one before answering.
 - **Only use paths from search results.** Paths aren't guessable — the `api/<tag>/…` segment doesn't match the URL path of the endpoint. A 404 means the path was wrong, not that the topic is undocumented; search again.
 - **Endpoint and schema pages match this server's version.** They're built from the running server's own API spec, so a field listed there exists on this server.
