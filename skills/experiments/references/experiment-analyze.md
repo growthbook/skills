@@ -16,7 +16,7 @@ Fetch results, refresh the snapshot only when the cached data is over 24 hours o
 
 ## Workflow
 
-1. **Fetch results + experiment metadata in one call.** `/results` returns `{ experiment, result }` — the same payload that powers the GrowthBook UI's results view, so there's no need for a separate metadata call.
+1. **Fetch results + experiment metadata in one call.** `/results` returns `{ experiment, advisories, result }` — the same payload that powers the GrowthBook UI's results view, so there's no need for a separate metadata call.
 
    If the user gave a name instead of an ID ("the checkout test"), resolve it first — `q` matches against name, tracking key, description, and hypothesis:
 
@@ -40,6 +40,8 @@ Fetch results, refresh the snapshot only when the cached data is over 24 hours o
    - `type` — if `"multi-armed-bandit"`, halt and tell the user this skill targets standard A/B tests. Bandits report differently (per-arm probabilities, dynamic traffic allocation) and shouldn't be read with the standard winner/loser framing.
    - `settings.statsEngine` — `"bayesian"` (default) or `"frequentist"`. Drives the metric-interpretation step below.
    - `regressionAdjustmentEnabled` (CUPED) and `sequentialTestingEnabled` — affect what to report.
+
+   From the top level of the response, capture `advisories` when present — a list of findings about the results, most important first (at most 10). It is omitted when the snapshot has no results or the findings could not be computed, and `[]` means nothing to surface. Each entry has `type`, `kind` (`caution` or `insight`), a readable `message`, and `subject` and `evidence` objects whose shape depends on `type`.
 
    From `result`, capture:
 
@@ -106,6 +108,8 @@ Fetch results, refresh the snapshot only when the cached data is over 24 hours o
    - **Guardrails.** Listed under data-quality in the docs because a failing guardrail is a hard stop on shipping. For each: any regression? Even a non-significant regression on a guardrail is worth flagging. Note: multiple-comparison correction is **not** applied to guardrails by design.
 
    **Power check.** Is the experiment at or near the expected sample size? If well under (e.g., <50% of planned), warn that conclusions are speculative — especially on the frequentist engine, where peeking inflates false-positive rates more aggressively. Bayesian results are more robust to peeking but still benefit from the planned sample size.
+
+   **Advisories.** Report each `caution` entry in `advisories` alongside the data-quality checks, using its `message`, and name the metric and variation by the `metricId` and `variationId` in `subject`. A `type` of `metric-adjustment-impact` means an adjustment such as CUPED changed that metric's result for that variation by a large amount; its `evidence` holds the result as displayed and `withoutAdjustment`, so say which one you are quoting. Report an `insight` when it bears on the user's question, and handle a `kind` or `type` not listed here by relaying its `message`.
 
    **Primary metric — branch on stats engine:**
 
@@ -187,7 +191,7 @@ Fetch results, refresh the snapshot only when the cached data is over 24 hours o
 ## Endpoints used
 
 - `GET /api/v1/experiments?q=<text>` — resolve an experiment ID when the user only gave a name or keyword. `q` matches name, tracking key, description, and hypothesis; pair with `sortBy=dateUpdated&sortOrder=desc` so active experiments surface first.
-- `GET /api/v1/experiments/<id>/results` — primary entry point; returns `{ experiment, result }` so step 1 grabs metadata, status, and the snapshot timestamp (`result.dateUpdated`) in a single call. Accepts `phase` / `dimension` query params.
+- `GET /api/v1/experiments/<id>/results` — primary entry point; returns `{ experiment, advisories, result }` so step 1 grabs metadata, status, advisories, and the snapshot timestamp (`result.dateUpdated`) in a single call. Accepts `phase` / `dimension` query params.
 - `POST /api/v1/experiments/<id>/snapshot` — trigger a fresh snapshot when results are over 24h old or the user wants a phase/dimension cut the cached snapshot doesn't cover. Body accepts `phase` (integer) and `dimension` (string).
 - `GET /api/v1/snapshots/<snapshot-id>` — poll for snapshot completion (5s interval, 60 iteration cap). Returns `{ snapshot: { id, experiment, status } }`.
 
