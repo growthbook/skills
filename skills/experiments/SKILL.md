@@ -62,4 +62,5 @@ GrowthBook rate-limits at 60 rpm. `experiment-brainstorm` fans out across pagina
 
 - The **feature-flags** skill — anything about the flag itself: creating it, its targeting rules, its rollout, publishing its draft, cleaning it up after a test ships.
 - The **analytics** skill — picking metrics out of the catalog before designing, or charting product data that isn't an experiment readout.
+- The **growthbook-docs** skill — when a workflow here doesn't cover the endpoint, field, or enum value you need, or a call fails with an error you can't explain. Look it up instead of guessing the payload.
 - **gb-setup** — when `gb-call` reports a missing or invalid `GB_API_KEY`.

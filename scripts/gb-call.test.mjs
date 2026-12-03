@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -95,3 +103,20 @@ for (const appUrl of [
     assert.match(result.stderr, /valid HTTPS origin/);
   });
 }
+
+test("each skill bundles a regular-file copy of gb-call", () => {
+  const skillsDir = fileURLToPath(new URL("../skills", import.meta.url));
+  const canonical = readFileSync(script);
+  const skills = readdirSync(skillsDir, { withFileTypes: true }).filter((e) =>
+    e.isDirectory(),
+  );
+  assert.ok(skills.length > 0);
+  for (const skill of skills) {
+    const copy = join(skillsDir, skill.name, "scripts", "gb-call");
+    const hint = `${skill.name}: run \`node scripts/sync-gb-call.mjs\``;
+    const stat = lstatSync(copy);
+    assert.ok(stat.isFile(), `${hint} (must be a regular file, not a symlink)`);
+    assert.ok(stat.mode & 0o100, `${hint} (must be executable)`);
+    assert.ok(readFileSync(copy).equals(canonical), `${hint} (out of date)`);
+  }
+});

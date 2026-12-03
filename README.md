@@ -8,7 +8,7 @@ The skills call the [GrowthBook REST API](https://docs.growthbook.io/api) direct
 
 ## What's included
 
-Four skills, one per domain. Each one is a router: it loads a short index, then reads only the workflow that matches what you asked for. The 27 workflows live as reference files inside their skill and stay out of context until they're needed.
+Five skills: four domains plus a docs lookup. Each domain skill is a router: it loads a short index, then reads only the workflow that matches what you asked for. The 27 workflows live as reference files inside their skill and stay out of context until they're needed.
 
 ### `feature-flags`
 
@@ -60,6 +60,10 @@ Turn the metrics and fact tables you already use for experimentation into ad-hoc
 ### `gb-setup`
 
 Walks you through your API key and, for self-hosted installations, the API and app origins. Validates against the live API and writes `~/.config/growthbook/.env` with `chmod 600`. Re-run anytime to update.
+
+### `growthbook-docs`
+
+Searches the GrowthBook docs and REST API reference through your GrowthBook server, and reads full pages. Endpoint pages come from your server's own API spec, so they match the version you run. The other skills hand off here when a workflow doesn't cover an endpoint or field.
 
 ## Install
 
@@ -113,8 +117,8 @@ Ask it to list your flags. If anything's wrong with the config, the error points
 Skills can activate automatically or through the client's explicit skill-invocation UI:
 
 - **Automatically** when the agent detects an intent matching the skill's description ("create a feature flag for the new pricing page" → `feature-flags`, which then reads its `flag-create` workflow; "what should we test next" → `experiments` → `experiment-brainstorm`).
-- **Claude Code plugin:** type `/growthbook:feature-flags`, `/growthbook:experiments`, `/growthbook:analytics`, or `/growthbook:gb-setup`. These domain slash commands remain registered; reference workflows are not separate commands.
-- **Other Agent Skills clients:** explicitly select or invoke `feature-flags`, `experiments`, `analytics`, or `gb-setup` using that client's skill UI or syntax.
+- **Claude Code plugin:** type `/growthbook:feature-flags`, `/growthbook:experiments`, `/growthbook:analytics`, `/growthbook:growthbook-docs`, or `/growthbook:gb-setup`. These domain slash commands remain registered; reference workflows are not separate commands.
+- **Other Agent Skills clients:** explicitly select or invoke `feature-flags`, `experiments`, `analytics`, `growthbook-docs`, or `gb-setup` using that client's skill UI or syntax.
 
 You don't invoke workflows directly — the domain skill picks one from your request. Workflows hand off to each other, so multi-step jobs compose cleanly:
 
@@ -124,6 +128,10 @@ You don't invoke workflows directly — the domain skill picks one from your req
 - **Analytics:** `metric-search` → `analytics-explore` → `experiment-design` (when a chart surfaces something worth testing)
 - **Metric setup:** `metric-search` (does it exist?) → `metric-create` → `analytics-explore` (sanity-check the numbers) → `experiment-design`
 - **Dashboards:** `metric-search` → `analytics-explore` (check one chart reads right) → `dashboard-create` → `dashboard-edit` (as the questions change)
+
+## Updates
+
+Updates are rolling: every change merged to `main` ships, with no version numbers or release tags. Use your agent's normal plugin or skill update command to pick up the latest.
 
 ## What these skills do not do
 
@@ -136,7 +144,7 @@ You don't invoke workflows directly — the domain skill picks one from your req
 
 ## How it works
 
-The plugin bundles a small Node helper (`scripts/gb-call`) that handles auth, API base URL, trusted app-origin resolution, and error reporting. Each of the four skill directories also contains a `scripts/gb-call` symlink so agents installed via `npx skills install` (Cursor, Codex, etc.) can resolve it relative to the skill directory. Skills call it via Bash:
+The plugin bundles a small Node helper (`scripts/gb-call`) that handles auth, API base URL, trusted app-origin resolution, and error reporting. Each of the five skill directories also contains a copy at `scripts/gb-call` so agents installed via `npx skills install` (Cursor, Codex, etc.) can resolve it relative to the skill directory. Skills call it via Bash:
 
 ```bash
 gb-call GET /api/v2/features
@@ -156,11 +164,12 @@ See [`scripts/README.md`](scripts/README.md) for the full usage reference.
   plugin.json
 scripts/
   gb-call                              # Node REST helper (zero deps, Node 18+)
+  sync-gb-call.mjs                     # copies gb-call into each skills/<domain>/scripts/
   README.md                            # gb-call usage, config sources, error catalog
 skills/
   <domain>/
     SKILL.md                           # router: description, workflow index, shared conventions
-    scripts/gb-call                    # symlink → ../../../scripts/gb-call (for npx-installed agents)
+    scripts/gb-call                    # copy of scripts/gb-call (for npx-installed agents)
     references/<workflow>.md           # one workflow: steps, guardrails, endpoints, handoffs
 
   feature-flags/
@@ -184,12 +193,13 @@ skills/
       dashboard-create.md  dashboard-edit.md
   gb-setup/
     SKILL.md                           # one-time onboarding; no references/
+  growthbook-docs/
+    SKILL.md                           # docs + API reference lookup; no references/
 
 CLAUDE.md                              # authoring conventions for contributors
 .gitignore
 README.md
 LICENSE
-CHANGELOG.md
 ```
 
 ## Security & secrets
