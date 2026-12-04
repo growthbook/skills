@@ -159,7 +159,6 @@ echo '<dashboard-json>' | gb-call POST /api/v2/dashboards -
       "type": "metric-exploration",
       "title": "Revenue",
       "description": "Total revenue in the period.",
-      "layout": { "x": 0, "y": 0, "w": 8, "h": 4 },
       "config": { "...": "a bigNumber metric config" }
     }
   ]

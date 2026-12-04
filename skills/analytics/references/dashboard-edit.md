@@ -69,7 +69,7 @@ The path whenever you were not told this GrowthBook has dashboard drafts. Here a
    - **Keeping a tile unchanged** → `{ "id": "dshblk_…" }`. The id alone keeps its config, its position and its last result.
    - **Changing a tile** → the full block copied from the `GET` with the change applied, `organization` and `uid` included. This call validates a saved block whole, so an `id` with a partial block is rejected.
    - **Changing a chart's `config`** → also drop that block's `explorerAnalysisId`, so the write runs it again. Leave `comparisonExplorerAnalysisId` alone; the write keeps only its own comparison run.
-   - **Adding a tile** → a new block with `type`, `title`, `description`, `config` and a `layout` below the others, and no `explorerAnalysisId`.
+   - **Adding a tile** → a new block with `type`, `title`, `description`, `config`, no `layout` (the dashboard places it) and no `explorerAnalysisId`.
 
    An id that is not on the dashboard, or one listed twice, is rejected. Carry every `markdown` block through unchanged unless the user asks otherwise.
 
