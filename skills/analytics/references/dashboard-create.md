@@ -183,7 +183,6 @@ echo '<block-json>' | gb-call POST /api/v2/dashboards/<id>/draft/blocks -
   "type": "metric-exploration",
   "title": "Revenue over time",
   "description": "Daily revenue; watch for step changes.",
-  "layout": { "x": 0, "y": 0, "w": 12, "h": 8 },
   "config": { "...": "a line metric config" }
 }
 ```
@@ -307,31 +306,27 @@ The per-experiment result blocks — `experiment-metric`, `experiment-dimension`
 
 ## Layout
 
-The grid is 24 columns wide. Each block takes `layout: { x, y, w, h }` — `x` and `w` in columns, `y` and `h` in rows. Omit it and the block is stacked full width beneath everything before it, which is a safe but dull default.
+Leave `layout` off every block. The dashboard places them in the order you list them and sizes each for its content: `bigNumber` tiles three to a row, charts two to a row, tables, funnels and `markdown` full width, each row stretched to fill the grid. So list blocks in reading order — KPI tiles first, then charts, then tables.
 
-| Intent | `w` | `h` |
-| --- | --- | --- |
-| KPI tile (`bigNumber`) | 8 | 4 |
-| Paired chart | 12 | 8 |
-| Full-width chart, table, or funnel | 24 | 8 |
-| A `markdown` block the user asked for | 24 | 3 |
+Send a `layout: { x, y, w, h }` only when the user asks for a size or position, in any words: "make revenue full width", "put signups next to orders", "taller", "move the table to the top". The grid is 24 columns wide and a row is 40px tall; `x` and `w` are in columns, `y` and `h` in rows.
 
-To place them: walk the blocks in reading order, filling a row left to right while the widths still fit in 24, then start a new row. `x` is the running total of widths in the current row; `y` is the running total of the heights of the rows above; a row is as tall as its tallest block.
+| The user says | `layout` |
+| --- | --- |
+| Full width | `x: 0, w: 24` |
+| Half width, side by side | `w: 12`, at `x: 0` and `x: 12` on the same `y` |
+| A third | `w: 8`, at `x: 0`, `8`, `16` |
+| Taller or shorter | `h` up or down by about half, never under 4 (3 for `markdown`) |
+| Bigger or smaller, nothing else said | the next width up or down (8, 12, 24) and `h` to match |
 
-Three KPI tiles then a full-width chart:
+Keep `w` at 8 or more, and 12 or more for `metric-experiments` and `experiments-scaled-impact`.
 
-```json
-[
-  { "x": 0, "y": 0, "w": 8, "h": 4 },
-  { "x": 8, "y": 0, "w": 8, "h": 4 },
-  { "x": 16, "y": 0, "w": 8, "h": 4 },
-  { "x": 0, "y": 4, "w": 24, "h": 8 }
-]
-```
+A resize moves the neighbours too, so two tiles never overlap and a row is never left with a hole:
 
-Minimum widths are enforced when the user drags a tile, so a narrower `w` snaps wider on first touch: keep `w` at 8 or more for a chart or markdown block, and 12 or more for `metric-experiments` and `experiments-scaled-impact`.
+- Widen a tile and the tiles that shared its row no longer fit: move them to the row below, or shrink them to share what is left when the user asked for that.
+- Narrow a tile and its row has a gap: widen a neighbour into it, or pull the next tile up beside it.
+- Change `h` or move a tile and everything below shifts: add or subtract the difference from the `y` of each tile underneath.
 
-The user can rearrange the grid on the dashboard itself, so aim for a sensible default rather than a perfect one.
+Send one `PUT` for every tile whose `layout` changed, not only the one the user named.
 
 ## Ask budget
 

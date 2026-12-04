@@ -101,8 +101,8 @@ The path whenever you were not told this GrowthBook has dashboard drafts. Here a
 
 | Change | Call |
 | --- | --- |
-| Add a tile | `POST /api/v2/dashboards/<id>/draft/blocks` with `type`, `title`, `description`, `config`, and a `layout` placing it below the others. Use the `description` to say what the chart shows and what to read from it. |
-| Reconfigure, retitle, move or resize a tile | `PUT /api/v2/dashboards/<id>/draft/blocks/<blockId>` with the whole block: copy every field the draft returned for it and apply the change. That is `type`, `title`, `description` and `layout`, plus the fields its type carries: `config` on a chart, `content` on `markdown`, `savedQueryId` and `blockConfig` on `sql-explorer`. Leave out only `id`, `uid`, `organization`, `explorerAnalysisId` and `comparisonExplorerAnalysisId`. A chart is run again. |
+| Add a tile | `POST /api/v2/dashboards/<id>/draft/blocks` with `type`, `title`, `description`, `config`. Leave `layout` off: the dashboard places and sizes the tile, beside a matching tile on the bottom row when there is room. Use the `description` to say what the chart shows and what to read from it. |
+| Reconfigure, retitle, move or resize a tile | `PUT /api/v2/dashboards/<id>/draft/blocks/<blockId>` with the whole block: copy every field the draft returned for it and apply the change. That is `type`, `title`, `description` and `layout`, plus the fields its type carries: `config` on a chart, `content` on `markdown`, `savedQueryId` and `blockConfig` on `sql-explorer`. Leave out only `id`, `uid`, `organization`, `explorerAnalysisId` and `comparisonExplorerAnalysisId`. A chart is run again. To move or resize, change `layout` and fix the neighbours' `layout` the same way: see **Layout** in `references/dashboard-create.md`. |
 | Remove a tile | `DELETE /api/v2/dashboards/<id>/draft/blocks/<blockId>` |
 | Rename the dashboard | `PUT /api/v2/dashboards/<id>/draft` with `title` |
 | Change the timeframe | `PUT /api/v2/dashboards/<id>/draft` with the whole `globalControls` from the draft `GET` and only its `dateRange` changed. The call replaces `globalControls`, so sending `dateRange` alone drops the granularity and filters. Only the nine `predefined` names are real; anything else is `customLookback`. Every chart that follows the dashboard's date range is run again. |
@@ -116,7 +116,7 @@ Say what you changed once it is done.
 
 **`markdown` blocks are the user's words.** Leave every one as it is. Add or reword one only when the user asks.
 
-For block shapes, the config schema, and the layout arithmetic, read `references/dashboard-create.md`.
+For block shapes, the config schema, and the layout rules, read `references/dashboard-create.md`.
 
 ### 4. Hand it over
 
