@@ -41,7 +41,7 @@ Fetch results, refresh the snapshot only when the cached data is over 24 hours o
    - `settings.statsEngine` — `"bayesian"` (default) or `"frequentist"`. Drives the metric-interpretation step below.
    - `regressionAdjustmentEnabled` (CUPED) and `sequentialTestingEnabled` — affect what to report.
 
-   From the top level of the response, capture `advisories` when present — a list of findings about the results, most important first (at most 10). It is omitted when the snapshot has no results or the findings could not be computed, and `[]` means nothing to surface. Each entry has `type`, `kind` (`caution` or `insight`), a readable `message`, and `subject` and `evidence` objects whose shape depends on `type`.
+   From the top level of the response, capture `advisories` when present — an object `{ status, items }`. `items` lists findings about the results, most important first (at most 20); `[]` means nothing to surface. `status` is `analyzing` while more findings may still be computing, `done` when the list is complete, and absent when nothing beyond the results was checked. `advisories` is omitted when the snapshot has no results or the findings could not be computed. Each entry in `items` has `type`, `kind` (`caution` or `insight`), a readable `message`, and `subject` and `evidence` objects whose shape depends on `type`.
 
    From `result`, capture:
 
@@ -109,7 +109,7 @@ Fetch results, refresh the snapshot only when the cached data is over 24 hours o
 
    **Power check.** Is the experiment at or near the expected sample size? If well under (e.g., <50% of planned), warn that conclusions are speculative — especially on the frequentist engine, where peeking inflates false-positive rates more aggressively. Bayesian results are more robust to peeking but still benefit from the planned sample size.
 
-   **Advisories.** Report each `caution` entry in `advisories` alongside the data-quality checks, using its `message`, and name the metric and variation by the `metricId` and `variationId` in `subject`. A `type` of `metric-adjustment-impact` means an adjustment such as CUPED changed that metric's result for that variation by a large amount; its `evidence` holds the result as displayed and `withoutAdjustment`, so say which one you are quoting. Report an `insight` when it bears on the user's question, and handle a `kind` or `type` not listed here by relaying its `message`.
+   **Advisories.** Report each `caution` entry in `advisories.items` alongside the data-quality checks, using its `message`, and name the metric and variation by the `metricId` and `variationId` in `subject`. A `type` of `metric-adjustment-impact` means an adjustment such as CUPED changed that metric's result for that variation by a large amount; its `evidence` holds the result as displayed and `withoutAdjustment`, so say which one you are quoting. A `type` of `dimension-finding` is an `insight`: a slice of units (`subject.dimensionId` equal to `subject.dimensionValue`) where a metric differs from the rest for that variation. Pass `subject.dimensionId` as `dimension` to `/results` to fetch that breakdown. If `advisories.status` is `analyzing`, say the list may be incomplete and fetch `/results` again to pick up the rest. Report an `insight` when it bears on the user's question, and handle a `kind` or `type` not listed here by relaying its `message`.
 
    **Primary metric — branch on stats engine:**
 
