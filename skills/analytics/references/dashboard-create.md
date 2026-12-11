@@ -7,7 +7,7 @@ description: Build a new GrowthBook Analytics dashboard from a goal or a set of 
 
 Create a general (Product Analytics) dashboard: a saved page of chart tiles over the metrics and fact tables the organization already has.
 
-Where the GrowthBook has drafts (the router's rule says how you know), a dashboard is built in a **draft**. You create the dashboard unpublished, then add its blocks to the draft one call at a time. Each chart block carries a `config` and nothing else: the call that adds it runs the chart server-side, so this workflow never runs an exploration of its own. The user can open the dashboard while it fills in, and nobody else sees it until the draft is published.
+Where the GrowthBook has drafts (the router's rule says how you know), a dashboard is built in a **draft**. You create the dashboard unpublished, then add its blocks to the draft a row at a time, the blocks of each row in parallel. Each chart block carries a `config` and nothing else: the call that adds it runs the chart server-side, so this workflow never runs an exploration of its own. The user can open the dashboard while it fills in, and nobody else sees it until the draft is published.
 
 It stops when the draft is built. Changing a dashboard that already has content belongs to `dashboard-edit`. Everywhere else, step 7a creates the dashboard in one call.
 
@@ -159,7 +159,6 @@ echo '<dashboard-json>' | gb-call POST /api/v2/dashboards -
       "type": "metric-exploration",
       "title": "Revenue",
       "description": "Total revenue in the period.",
-      "layout": { "x": 0, "y": 0, "w": 8, "h": 4 },
       "config": { "...": "a bigNumber metric config" }
     }
   ]
@@ -172,7 +171,7 @@ Report what is on the dashboard in a sentence, plus any assumption you made, and
 
 ### 8. Add the blocks
 
-Add the blocks one call each, in the order they should read.
+Add the blocks a row at a time, rows in the order they should read. A row is what the layout rule under **Layout** puts side by side: up to three `bigNumber` tiles, up to two charts, or one table, funnel or `markdown` block. Send the blocks of a row together, one call each as parallel calls, and wait for all of them before starting the next row. Each call waits for its chart, so a row takes as long as its slowest chart instead of the sum of them; these block calls are the exception to running explorations one at a time. Inside a row, blocks land left to right in the order their charts finish.
 
 ```bash
 echo '<block-json>' | gb-call POST /api/v2/dashboards/<id>/draft/blocks -
@@ -183,7 +182,6 @@ echo '<block-json>' | gb-call POST /api/v2/dashboards/<id>/draft/blocks -
   "type": "metric-exploration",
   "title": "Revenue over time",
   "description": "Daily revenue; watch for step changes.",
-  "layout": { "x": 0, "y": 0, "w": 12, "h": 8 },
   "config": { "...": "a line metric config" }
 }
 ```
@@ -307,31 +305,28 @@ The per-experiment result blocks — `experiment-metric`, `experiment-dimension`
 
 ## Layout
 
-The grid is 24 columns wide. Each block takes `layout: { x, y, w, h }` — `x` and `w` in columns, `y` and `h` in rows. Omit it and the block is stacked full width beneath everything before it, which is a safe but dull default.
+Leave `layout` off every block. The dashboard places them in the order you list them and sizes each for its content: `bigNumber` tiles three to a row, charts two to a row, tables, funnels and `markdown` full width, each row stretched to fill the grid. So list blocks in reading order — KPI tiles first, then charts, then tables.
 
-| Intent | `w` | `h` |
-| --- | --- | --- |
-| KPI tile (`bigNumber`) | 8 | 4 |
-| Paired chart | 12 | 8 |
-| Full-width chart, table, or funnel | 24 | 8 |
-| A `markdown` block the user asked for | 24 | 3 |
+Send a `layout: { x, y, w, h }` only when the user asks for a size or position, in any words: "make revenue full width", "put signups next to orders", "taller", "move the table to the top". The grid is 24 columns wide and a row is 40px tall; `x` and `w` are in columns, `y` and `h` in rows.
 
-To place them: walk the blocks in reading order, filling a row left to right while the widths still fit in 24, then start a new row. `x` is the running total of widths in the current row; `y` is the running total of the heights of the rows above; a row is as tall as its tallest block.
+| The user says | `layout` |
+| --- | --- |
+| Full width | `x: 0, w: 24` |
+| Half width, side by side | `w: 12`, at `x: 0` and `x: 12` on the same `y` |
+| A third | `w: 8`, at `x: 0`, `8`, `16` |
+| Taller or shorter | `h` up or down by about half, never under 4 (3 for `markdown`) |
+| Bigger or smaller, nothing else said | the next width up or down (8, 12, 24) and `h` to match |
 
-Three KPI tiles then a full-width chart:
+Keep `w` at 8 or more, and 12 or more for `metric-experiments` and `experiments-scaled-impact`.
 
-```json
-[
-  { "x": 0, "y": 0, "w": 8, "h": 4 },
-  { "x": 8, "y": 0, "w": 8, "h": 4 },
-  { "x": 16, "y": 0, "w": 8, "h": 4 },
-  { "x": 0, "y": 4, "w": 24, "h": 8 }
-]
-```
+A resize moves the neighbours too, so two tiles never overlap and a row is never left with a hole:
 
-Minimum widths are enforced when the user drags a tile, so a narrower `w` snaps wider on first touch: keep `w` at 8 or more for a chart or markdown block, and 12 or more for `metric-experiments` and `experiments-scaled-impact`.
+- Widen a tile and the tiles that shared its row no longer fit: move them to the row below, or shrink them to share what is left when the user asked for that.
+- Narrow a tile and its row has a gap: widen a neighbour into it, or pull the next tile up beside it.
+- Change `h` and the row may change height: a row is as tall as its tallest tile. Shift every tile below by the change in the row's height, which is zero when a taller neighbour still sets it.
+- Move a tile to another row and both rows change: widen what stays behind into the gap, and shift the tiles below each row by the change in that row's height. That is nothing when a neighbour as tall stays behind, and the tile's full height when it empties its old row or starts a new one.
 
-The user can rearrange the grid on the dashboard itself, so aim for a sensible default rather than a perfect one.
+Send one `PUT` for every tile whose `layout` changed, not only the one the user named.
 
 ## Ask budget
 
@@ -356,7 +351,7 @@ Ask only where the answer changes a block. Everywhere else, build something reas
 ## Guardrails
 
 - **Create on `/api/v2/dashboards`, never `/api/v1/dashboards`.** The v1 create is deprecated and ignores `owner`. With a secret key it saves a dashboard that has no owner at all.
-- **With drafts, create it unpublished and empty, then one block per call.** `isDraft: true` and `blocks: []` on the create, then `POST /api/v2/dashboards/<id>/draft/blocks` for each block in reading order. Do not POST explorations first; the block call runs the chart.
+- **With drafts, create it unpublished and empty, then a row at a time.** `isDraft: true` and `blocks: []` on the create, then one `POST /api/v2/dashboards/<id>/draft/blocks` per block, the blocks of a row sent in parallel and rows in reading order. Do not POST explorations first; the block call runs the chart.
 - **Say what the dashboard will contain, then get a yes, before creating it.** Lead with the name and where it lands, then one bullet per tile — chart type, metric, timeframe — in the words the user would use.
 - **`explorerAnalysisId` is the server's to fill.** Omit it on every chart block you have not run yourself.
 - **A chart that cannot run fails only its own call.** The other blocks stay in the draft, and the error names the field. The router says what to do when it fails again.
