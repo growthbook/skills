@@ -7,7 +7,7 @@ description: Build a new GrowthBook Analytics dashboard from a goal or a set of 
 
 Create a general (Product Analytics) dashboard: a saved page of chart tiles over the metrics and fact tables the organization already has.
 
-Where the GrowthBook has drafts (the router's rule says how you know), a dashboard is built in a **draft**. You create the dashboard unpublished, then add its blocks to the draft one call at a time. Each chart block carries a `config` and nothing else: the call that adds it runs the chart server-side, so this workflow never runs an exploration of its own. The user can open the dashboard while it fills in, and nobody else sees it until the draft is published.
+Where the GrowthBook has drafts (the router's rule says how you know), a dashboard is built in a **draft**. You create the dashboard unpublished, then add its blocks to the draft a row at a time, the blocks of each row in parallel. Each chart block carries a `config` and nothing else: the call that adds it runs the chart server-side, so this workflow never runs an exploration of its own. The user can open the dashboard while it fills in, and nobody else sees it until the draft is published.
 
 It stops when the draft is built. Changing a dashboard that already has content belongs to `dashboard-edit`. Everywhere else, step 7a creates the dashboard in one call.
 
@@ -171,7 +171,7 @@ Report what is on the dashboard in a sentence, plus any assumption you made, and
 
 ### 8. Add the blocks
 
-Add the blocks one call each, in the order they should read.
+Add the blocks a row at a time, rows in the order they should read. A row is what the layout rule under **Layout** puts side by side: up to three `bigNumber` tiles, up to two charts, or one table, funnel or `markdown` block. Send the blocks of a row together, one call each as parallel calls, and wait for all of them before starting the next row. Each call waits for its chart, so a row takes as long as its slowest chart instead of the sum of them; these block calls are the exception to running explorations one at a time. Inside a row, blocks land left to right in the order their charts finish.
 
 ```bash
 echo '<block-json>' | gb-call POST /api/v2/dashboards/<id>/draft/blocks -
@@ -351,7 +351,7 @@ Ask only where the answer changes a block. Everywhere else, build something reas
 ## Guardrails
 
 - **Create on `/api/v2/dashboards`, never `/api/v1/dashboards`.** The v1 create is deprecated and ignores `owner`. With a secret key it saves a dashboard that has no owner at all.
-- **With drafts, create it unpublished and empty, then one block per call.** `isDraft: true` and `blocks: []` on the create, then `POST /api/v2/dashboards/<id>/draft/blocks` for each block in reading order. Do not POST explorations first; the block call runs the chart.
+- **With drafts, create it unpublished and empty, then a row at a time.** `isDraft: true` and `blocks: []` on the create, then one `POST /api/v2/dashboards/<id>/draft/blocks` per block, the blocks of a row sent in parallel and rows in reading order. Do not POST explorations first; the block call runs the chart.
 - **Say what the dashboard will contain, then get a yes, before creating it.** Lead with the name and where it lands, then one bullet per tile — chart type, metric, timeframe — in the words the user would use.
 - **`explorerAnalysisId` is the server's to fill.** Omit it on every chart block you have not run yourself.
 - **A chart that cannot run fails only its own call.** The other blocks stay in the draft, and the error names the field. The router says what to do when it fails again.
