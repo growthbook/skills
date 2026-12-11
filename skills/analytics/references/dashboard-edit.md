@@ -106,7 +106,7 @@ The path whenever you were not told this GrowthBook has dashboard drafts. Here a
 | Remove a tile | `DELETE /api/v2/dashboards/<id>/draft/blocks/<blockId>` |
 | Rename the dashboard | `PUT /api/v2/dashboards/<id>/draft` with `title` |
 | Change the timeframe | `PUT /api/v2/dashboards/<id>/draft` with the whole `globalControls` from the draft `GET` and only its `dateRange` changed. The call replaces `globalControls`, so sending `dateRange` alone drops the granularity and filters. Only the nine `predefined` names are real; anything else is `customLookback`. Every chart that follows the dashboard's date range is run again. |
-| Turn comparison on or off | Not available through the draft: `PUT /api/v2/dashboards/<id>/draft` takes only `title` and `globalControls`. Tell the user to change it with the comparison control on the dashboard in GrowthBook. Do not try `PUT /api/v1/dashboards/<id>`; it is refused while a draft exists. |
+| Turn comparison on or off | `PUT /api/v2/dashboards/<id>/draft` with `comparison`, e.g. `{ "enabled": true, "mode": "previousPeriod" }` (modes under `comparison` in `references/dashboard-create.md`). It replaces the whole comparison, and every chart is run again. If the `400` names `comparison` as an unrecognized key, this GrowthBook is older: tell the user to change it with the comparison control on the dashboard in GrowthBook. Do not try `PUT /api/v1/dashboards/<id>`; it is refused while a draft exists. |
 
 ```bash
 echo '<block-json>' | gb-call PUT /api/v2/dashboards/<id>/draft/blocks/<blockId> -
