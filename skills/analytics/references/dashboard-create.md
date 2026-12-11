@@ -324,7 +324,7 @@ A resize moves the neighbours too, so two tiles never overlap and a row is never
 - Widen a tile and the tiles that shared its row no longer fit: move them to the row below, or shrink them to share what is left when the user asked for that.
 - Narrow a tile and its row has a gap: widen a neighbour into it, or pull the next tile up beside it.
 - Change `h` and the row may change height: a row is as tall as its tallest tile. Shift every tile below by the change in the row's height, which is zero when a taller neighbour still sets it.
-- Move a tile to another row and the rows between shift by its height.
+- Move a tile to another row and both rows change: widen what stays behind into the gap, and shift the tiles below each row by the change in that row's height. That is nothing when a neighbour as tall stays behind, and the tile's full height when it empties its old row or starts a new one.
 
 Send one `PUT` for every tile whose `layout` changed, not only the one the user named.
 
