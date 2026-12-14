@@ -54,6 +54,12 @@ Confirm:
 
 See Path D for how to submit approvals via API once the interval has cleared.
 
+**Start from a template:** to reuse one of the organization's ramp schedule templates instead of designing steps, list them and let the user pick one:
+```bash
+gb-call GET /api/v1/ramp-schedule-templates
+```
+Send the chosen template's `id` as `templateId` in the step 4 body and omit `steps`; the template supplies the steps. On a new ramp, the template's end patch becomes the end action when the body omits `endActions`, and its `monitoringConfig` applies when the body sends none.
+
 `startActions` should match the rule's **current coverage** (captured in step 1) — this is the state the ramp restores to on rollback.
 
 **3. Build the ramp schedule payload:**
@@ -224,12 +230,14 @@ gb-call POST /api/v1/ramp-schedules/<rs-id>/actions/start
 - **Check the target environment is enabled.** If the flag is disabled in the target env, the ramp will do nothing — warn and route to `references/flag-toggle.md` first.
 - **For monitored ramps (guardrail metrics, auto-rollback signals), use `references/flag-monitoring.md`.**
 - **Ramp actions are staged on the draft.** Nothing changes until published. If the draft is discarded, the ramp is never created.
+- **Never send `ignoreWarnings` on a template-based ramp unless the user explicitly asks.** A `422` with a `warnings` array means some of the template's guardrail or signal metrics can't be analyzed by the identifier the rule's hash attribute links to, so they won't trigger a rollback or pause. Show the warnings to the user; that is a decision for a person, not a retry condition.
 - **One ramp schedule per rule.** Adding a new one replaces any existing schedule.
 
 ## Endpoints used
 
 **Draft (pre-publish):**
 - `GET /api/v2/features/:id` — fetch flag and current rules
+- `GET /api/v1/ramp-schedule-templates` — list the organization's ramp schedule templates
 - `PUT /api/v2/features/:id/revisions/new/rules/:ruleId/ramp-schedule` — stage ramp schedule on a draft
 - `DELETE /api/v2/features/:id/revisions/new/rules/:ruleId/ramp-schedule` — stage ramp detach
 - `POST /api/v2/features/:id/revisions/new/rules` — create rule with inline `rampSchedule`
