@@ -23,14 +23,15 @@ gb-call app-origin
 
 ### Configuration
 
-`gb-call` reads config from two sources, in precedence order:
+`gb-call` reads config from these sources, in precedence order:
 
 1. **Process environment** — `GB_API_KEY`, `GB_API_URL`, `GB_APP_URL`. Always wins per variable. Useful for CI and one-off overrides.
 2. **`~/.config/growthbook/.env`** — same keys, `KEY=value` per line, no quoting. Written by the `gb-setup` skill. Only consulted when the corresponding env var is unset.
+3. **GrowthBook CLI browser sign-in** — for the credential only, when `GB_API_KEY` is in neither source. `gb-call` runs `growthbook auth token --profile agent-skills --server-url <GB_API_URL>/api`, which renews the token if needed and refuses when the sign-in belongs to a different server. The `gb-setup` skill creates the sign-in.
 
 | Var | Required | Default | Notes |
 | --- | --- | --- | --- |
-| `GB_API_KEY` | yes | — | PAT or Secret Key. Sent as `Authorization: Bearer <key>`. The token's user is the default `owner` for flags/experiments the write skills create. |
+| `GB_API_KEY` | unless signed in with the CLI | — | PAT or Secret Key. Sent as `Authorization: Bearer <key>`. The token's user is the default `owner` for flags/experiments the write skills create. |
 | `GB_API_URL` | no | `https://api.growthbook.io` | Self-hosted instances point here. Trailing slashes are stripped. |
 | `GB_APP_URL` | self-hosted only | `https://app.growthbook.io` on Cloud | Trusted GrowthBook UI origin used by `app-origin`. It is never inferred from `GB_API_URL`. |
 
@@ -49,10 +50,10 @@ For self-hosted installations, configure both URL variables even when the API an
 
 | Condition | Stderr message routes user to |
 | --- | --- |
-| `GB_API_KEY` not set in env *and* not in `~/.config/growthbook/.env` | `gb-setup` skill |
+| `GB_API_KEY` not set in env *and* not in `~/.config/growthbook/.env`, and no usable CLI browser sign-in | `gb-setup` skill |
 | Custom `GB_API_URL` with no `GB_APP_URL` when running `app-origin` | `gb-setup` skill (configure the trusted UI origin) |
 | Invalid `GB_APP_URL` | `gb-setup` skill (provide an HTTPS origin without a path, query, hash, or credentials) |
-| `401` / `403` from API | `gb-setup` skill (key invalid, expired, or revoked) |
+| `401` / `403` from API | `gb-setup` skill (key or sign-in invalid, expired, or revoked) |
 | `404` on `api.growthbook.io` | `gb-setup` skill (likely self-hosted, configure `GB_API_URL`) |
 | `429` | rate-limit notice (60 rpm); retry after a moment |
 | Anything else | raw status + body |
@@ -71,6 +72,6 @@ Skills could call `curl` directly, but that means repeating the auth header, bas
 - No retry / backoff (GrowthBook is rate-limited at 60 rpm; skills that poll should add delays).
 - No pagination helper (skills loop themselves using `offset` / `limit`).
 - No response shape validation.
-- No multi-profile support (one `~/.config/growthbook/.env`, no `GB_PROFILE` selector).
+- No multi-profile support (one `~/.config/growthbook/.env`, no `GB_PROFILE` selector; the CLI sign-in always uses the `agent-skills` profile).
 
 These get added when a skill needs them. Until then, keep it simple.

@@ -241,6 +241,8 @@ When in doubt, check the existing skill that hits the closest endpoint. Don't mi
 
 Two surfaces hold credentials: the env var or `~/.config/growthbook/.env` (PATs go in), and the conversation transcript (the user pastes a PAT into chat when running `/growthbook:gb-setup`). Neither can be retroactively redacted.
 
+A browser sign-in avoids both: `gb-setup` runs `growthbook auth login --web --profile agent-skills`, the GrowthBook CLI keeps the tokens in the OS keychain, and `gb-call` asks it for one per request. That is why `gb-setup` offers it first, and why no skill may run `growthbook auth token` itself — its output is the token, and a skill's output lands in the transcript.
+
 Conventions every skill must follow:
 
 - **Never echo `GB_API_KEY` in user-facing output.** Mask to last 4 characters when surfacing identity. The skill's stdout/stderr lands in the user's transcript.
@@ -250,7 +252,7 @@ Conventions every skill must follow:
 
 ## Env var contract
 
-Three vars drive every skill: `GB_API_KEY` (required), plus `GB_API_URL` and `GB_APP_URL` for self-hosted installations. The PAT is tied to a GrowthBook user, so write skills let the API attribute new flags/experiments to the token's user — there is no separate owner var to set. `gb-call` reads them from `process.env` first, then falls back to `~/.config/growthbook/.env` if a var is unset. **Env always wins over the file per variable** — useful for CI and one-off overrides.
+Three vars drive every skill: `GB_API_KEY` (required unless the user signed in with the GrowthBook CLI), plus `GB_API_URL` and `GB_APP_URL` for self-hosted installations. The PAT is tied to a GrowthBook user, so write skills let the API attribute new flags/experiments to the token's user — there is no separate owner var to set. `gb-call` reads them from `process.env` first, then falls back to `~/.config/growthbook/.env` if a var is unset. **Env always wins over the file per variable** — useful for CI and one-off overrides.
 
 - Users get the file via `/growthbook:gb-setup`, which validates against `GET /api/v1/projects`, verifies `gb-call app-origin`, and writes with `chmod 600`.
 - Skills never read or write the file themselves — only `gb-call` and `gb-setup` touch it. If you find yourself adding env-var-reading logic to another skill, stop: the helper handles it.
@@ -259,7 +261,7 @@ Three vars drive every skill: `GB_API_KEY` (required), plus `GB_API_URL` and `GB
 
 ## The helper (`scripts/gb-call`)
 
-Stays minimal on purpose. It is *one* Node file, *no* dependencies, uses built-in `fetch`. Reads env vars (with `.env` fallback), prints body to stdout on 2xx, prints the trusted UI origin for `app-origin`, and prints a routing-aware error to stderr on failure.
+Stays minimal on purpose. It is *one* Node file, *no* dependencies, uses built-in `fetch`. Reads env vars (with `.env` fallback, then the GrowthBook CLI's browser sign-in for the credential), prints body to stdout on 2xx, prints the trusted UI origin for `app-origin`, and prints a routing-aware error to stderr on failure.
 
 The error catalog is small but load-bearing — each branch in `explainHttpError` translates an HTTP failure into a one-line "here's what to do" hint (usually pointing at `/growthbook:gb-setup`). When adding a new branch, keep two properties: (a) the synthesized message names a fix, not just a failure; (b) the raw response body is still printed underneath so power users can debug.
 

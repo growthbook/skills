@@ -59,7 +59,7 @@ Turn the metrics and fact tables you already use for experimentation into ad-hoc
 
 ### `gb-setup`
 
-Walks you through your API key and, for self-hosted installations, the API and app origins. Validates against the live API and writes `~/.config/growthbook/.env` with `chmod 600`. Re-run anytime to update.
+Signs you in through your browser with the [GrowthBook CLI](https://github.com/growthbook/cli) when it is installed, or takes an API key, and for self-hosted installations collects the API and app origins. Validates against the live API and writes `~/.config/growthbook/.env` with `chmod 600`. Re-run anytime to update.
 
 ### `growthbook-docs`
 
@@ -92,12 +92,12 @@ The quickest path is to run the setup skill:
 /growthbook:gb-setup
 ```
 
-It walks you through your API key and (for self-hosted) your API and app origins — then validates against the live API and writes `~/.config/growthbook/.env` with `chmod 600`. Every other skill reads that file automatically.
+With the [GrowthBook CLI](https://github.com/growthbook/cli) installed, it signs you in through your browser: you pick the organization and permissions on GrowthBook's own page, and no key is pasted into the chat or stored in a file. Without the CLI (or on a machine with no browser, such as CI or a remote box) it takes an API key instead. For self-hosted it also asks for your API and app origins. It then validates against the live API and writes `~/.config/growthbook/.env` with `chmod 600`. Every other skill reads that configuration automatically.
 
 **Prefer shell-rc?** You can export the variables instead. The skills read environment variables first; the file is only consulted when an env var is unset.
 
 ```bash
-export GB_API_KEY=<your-key>             # required: PAT or Secret Key
+export GB_API_KEY=<your-key>             # PAT or Secret Key; omit to use the CLI browser sign-in
 export GB_API_URL=https://api.your-host  # self-hosted only
 export GB_APP_URL=https://growthbook.your-host # self-hosted only; trusted UI origin
 ```
@@ -205,6 +205,7 @@ LICENSE
 ## Security & secrets
 
 - **Where the key lives.** `gb-setup` writes `~/.config/growthbook/.env` inside a `0700` directory at file mode `0600` — owner-read/write only. Environment variables take precedence over the file, so CI and one-off overrides keep working.
+- **Browser sign-in keeps the credential out of the chat.** When `gb-setup` signs in with the GrowthBook CLI, the token goes from GrowthBook to the CLI, which keeps it in your OS keychain and renews it. The skills get it from the CLI per request (`growthbook auth token`, profile `agent-skills`); it is never printed in the conversation or written to `.env`. End the sign-in with `growthbook auth logout --profile agent-skills`, or from Personal Access Tokens in GrowthBook.
 - **Pasting a key into chat.** The value you give `gb-setup` lands in your local transcript and is sent to your configured model provider as part of the conversation; it cannot be retroactively masked. Generate a fresh PAT for the plugin rather than reusing your personal admin token — that way you can revoke it independently if anything goes wrong.
 - **Revoking a leaked key.** Visit [`app.growthbook.io/account/personal-access-tokens`](https://app.growthbook.io/account/personal-access-tokens) (or your self-hosted equivalent) and revoke. Then re-run `/growthbook:gb-setup` with the replacement.
 - **What the helper rejects.** `gb-call` refuses values containing whitespace or control characters (CRLF in `GB_API_KEY` would inject headers) and rejects malformed `GB_APP_URL` origins. `gb-setup` refuses `http://` URLs and URLs with a path, query, hash, or credentials.

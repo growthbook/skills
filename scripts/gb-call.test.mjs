@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  chmodSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -8,10 +9,11 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import test from "node:test";
 
 const script = fileURLToPath(new URL("gb-call", import.meta.url));
@@ -103,6 +105,97 @@ for (const appUrl of [
     assert.match(result.stderr, /valid HTTPS origin/);
   });
 }
+
+// Runs `gb-call GET /api/v1/projects` against a local API with a stand-in
+// `growthbook` CLI on PATH. The stand-in logs its arguments and prints
+// `cliToken` (or fails when cliToken is null). Resolves with what the API and
+// the CLI each saw.
+async function runWithCli({ env = {}, cliToken = "gbo_from_cli" } = {}) {
+  const home = mkdtempSync(join(tmpdir(), "gb-call-test-"));
+  const cliLog = join(home, "cli-args");
+  const cli = join(home, "growthbook");
+  writeFileSync(
+    cli,
+    `#!${process.execPath}
+require("node:fs").appendFileSync(${JSON.stringify(cliLog)}, process.argv.slice(2).join(" ") + "\\n");
+${cliToken === null ? 'process.stderr.write("not signed in"); process.exit(1);' : `console.log(${JSON.stringify(cliToken)});`}
+`,
+  );
+  chmodSync(cli, 0o755);
+
+  let authorization;
+  const server = createServer((req, res) => {
+    authorization = req.headers.authorization;
+    res.setHeader("Content-Type", "application/json");
+    res.end('{"projects":[]}');
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const apiUrl = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    const childEnv = {
+      ...process.env,
+      HOME: home,
+      PATH: `${home}${delimiter}${process.env.PATH}`,
+      GB_API_URL: apiUrl,
+    };
+    delete childEnv.GB_API_KEY;
+    delete childEnv.GB_APP_URL;
+    Object.assign(childEnv, env);
+
+    const child = spawn(process.execPath, [script, "GET", "/api/v1/projects"], {
+      env: childEnv,
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (d) => (stdout += d));
+    child.stderr.on("data", (d) => (stderr += d));
+    const status = await new Promise((resolve) => child.on("close", resolve));
+    let cliArgs = "";
+    try {
+      cliArgs = readFileSync(cliLog, "utf8").trim();
+    } catch {
+      // the CLI was never invoked
+    }
+    return { status, stdout, stderr, authorization, cliArgs, apiUrl };
+  } finally {
+    server.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+}
+
+test("without an API key, gb-call uses the CLI browser sign-in for this server", async () => {
+  const result = await runWithCli();
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.authorization, "Bearer gbo_from_cli");
+  // The CLI is told which server the token is for, so it can refuse a
+  // sign-in that belongs to a different one.
+  assert.equal(
+    result.cliArgs,
+    `auth token --profile agent-skills --server-url ${result.apiUrl}/api --no-update-check`,
+  );
+});
+
+test("a configured API key wins and the CLI is not consulted", async () => {
+  const result = await runWithCli({ env: { GB_API_KEY: "secret_explicit" } });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.authorization, "Bearer secret_explicit");
+  assert.equal(result.cliArgs, "");
+});
+
+test("no API key and no usable CLI sign-in points at gb-setup without calling the API", async () => {
+  const result = await runWithCli({ cliToken: null });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /Run the gb-setup skill to sign in/);
+  assert.equal(result.authorization, undefined);
+});
+
+test("a CLI token with control characters is refused, not sent", async () => {
+  const result = await runWithCli({ cliToken: "gbo_x\r\nX-Injected: 1" });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /control characters/);
+  assert.equal(result.authorization, undefined);
+});
 
 test("each skill bundles a regular-file copy of gb-call", () => {
   const skillsDir = fileURLToPath(new URL("../skills", import.meta.url));
