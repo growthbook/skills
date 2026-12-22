@@ -112,6 +112,20 @@ GrowthBook supports eight fact metric types:
 
 For `proportion` and `retention`, the server forces the numerator column to `$$distinctUsers`. For `dailyParticipation`, it forces `$$distinctDates`. Narrow which rows count with `rowFilters`.
 
+Users often describe metrics in legacy terms. Map their wording with the table below and send the current names. The API translates legacy names that have one Fact Metric meaning and rejects the rest with a `400` that names the field to send instead, so use the table to read the user, not to build payloads.
+
+| User says | Send |
+| --- | --- |
+| `binomial`, a conversion metric | `metricType: "proportion"` |
+| `count` | `metricType: "mean"` with `numerator.column: "$$count"` and `aggregation: "sum"` |
+| `duration`, `revenue` | `metricType: "mean"` with `numerator.column` set to the column that holds the value; ask which column |
+| `goal: "decrease"` | `inverse: true` |
+| conversion window or delay in hours | `windowSettings: { type: "conversion", windowValue, windowUnit: "hours", delayValue, delayUnit: "hours" }` |
+| `cap`, or `capping` with `capValue` | `cappingSettings: { type, value }` |
+| `ignoreNulls` | a row filter in `numerator.rowFilters` |
+| a denominator metric ID | `metricType: "ratio"` with a `denominator` object (step 6) |
+| SQL on the metric | a fact table (steps 2 and 3) |
+
 ### 5. Build a standard numerator
 
 Skip to step 6 for a funnel or compound metric.
@@ -234,7 +248,8 @@ State explicitly that analysis settings came from organization defaults and shou
 - **`numerator.column` is overwritten for `proportion`, `retention`, and `dailyParticipation`.** The handler substitutes `$$distinctUsers` for the first two and `$$distinctDates` for the third. It also clears their aggregation.
 - **A `ratio` requires a denominator at model validation time.** The request schema marks it optional, but creation fails with `Denominator required for ratio metric` when it is absent. Denominators sent for other standard metric types are silently cleared.
 - **A quantile requires `quantileSettings` at model validation time.** The request schema marks it optional, but creation fails without it. `quantile` must be from 0.001 through 0.999 in increments of 0.001.
-- **Do not send `datasource` on a fact metric.** It is derived from the primary fact table. A ratio denominator may use another fact table only when both tables use the same datasource.
+- **Legacy names are translated only when unambiguous.** `count` needs a `numerator`; `duration` and `revenue` need `numerator.column`, so ask for it rather than guess; `conversionDelayHours` needs `conversionWindowHours`; `capping` needs `capValue`, and a `capValue` of `0` means no cap in both `absolute` and `percentile` modes. A legacy name sent with its replacement, such as `cap` with `cappingSettings` or `type` with a different `metricType`, is a `400`. Updates go to `POST /api/v1/fact-metrics/:id`, not `PUT`, and accept the same names. Responses always use current names.
+- **Do not send `datasource`, `datasourceId`, or `userIdTypes` on a fact metric.** The API rejects the last two with a `400`. All three come from the primary fact table. A ratio denominator may use another fact table only when both tables use the same datasource.
 - **Funnel, compound, quantile, and retention metrics are premium features.** Their model validation fails when the organization lacks `funnel-metrics`, `compound-metrics`, `quantile-metrics`, or `retention-metrics`, respectively.
 - **`userIdTypes` must exist on the datasource.** Read them from `GET /api/v1/data-sources`; an unknown value fails with `Invalid userIdType: <value>`.
 - **Fact-table column detection is conditional and asynchronous.** When `columnRefreshPending` is true, wait for detection. Supplied complete column definitions may already be present in the create response, so do not assume `columns[]` is always empty.
