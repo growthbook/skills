@@ -241,7 +241,7 @@ When in doubt, check the existing skill that hits the closest endpoint. Don't mi
 
 Two surfaces hold credentials: the env var or `~/.config/growthbook/.env` (PATs go in), and the conversation transcript (the user pastes a PAT into chat when running `/growthbook:gb-setup`). Neither can be retroactively redacted.
 
-A browser sign-in avoids both: `gb-setup` runs `growthbook auth login --web --profile agent-skills`, the GrowthBook CLI keeps the tokens in the OS keychain, and `gb-call` asks it for one per request. That is why `gb-setup` offers it first, and why no skill may run `growthbook auth token` itself — its output is the token, and a skill's output lands in the transcript.
+A browser sign-in avoids both: `gb-setup` runs `growthbook auth login --web --agent-mode --profile agent-skills`, the GrowthBook CLI keeps the tokens in the OS keychain, and `gb-call` asks it for one per request. That is why `gb-setup` offers it first, and why no skill may run `growthbook auth token` itself — its output is the token, and a skill's output lands in the transcript.
 
 Conventions every skill must follow:
 

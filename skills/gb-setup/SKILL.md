@@ -1,7 +1,7 @@
 ---
 name: gb-setup
 description: Configure GrowthBook API credentials and the trusted app origin so the other skills can run and link to the UI. Use when the user says "set up growthbook", "sign in to growthbook", "configure my api key", "growthbook isn't working", "where do I put my key", or when another skill emits an error pointing here ("GB_API_KEY is not set", "authentication failed", "GB_APP_URL is required"). Signs in through the browser with the GrowthBook CLI when it is installed, otherwise takes an API key. Writes ~/.config/growthbook/.env with chmod 600 and validates against the live API. For listing flags or running experiments, the domain skills handle that.
-allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/scripts/gb-call *) Bash(mkdir -p ~/.config/growthbook) Bash(chmod 700 ~/.config/growthbook) Bash(chmod 600 ~/.config/growthbook/.env) Bash(test -f ~/.config/growthbook/.env) Bash(growthbook auth login --web --profile agent-skills --server-url *)
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/scripts/gb-call *) Bash(mkdir -p ~/.config/growthbook) Bash(chmod 700 ~/.config/growthbook) Bash(chmod 600 ~/.config/growthbook/.env) Bash(test -f ~/.config/growthbook/.env) Bash(growthbook auth login --web --agent-mode --profile agent-skills --server-url *)
 ---
 
 # gb-setup
@@ -70,10 +70,10 @@ Resolve the bundled helper for the current client before using it: under the Cla
    **Browser sign-in.** Run the CLI with the API origin from step 2 plus `/api` (GrowthBook Cloud: `https://api.growthbook.io/api`). Always pass `--server-url`, Cloud included, so an earlier sign-in to another server is never reused:
 
    ```bash
-   growthbook auth login --web --profile agent-skills --server-url '<API origin>/api'
+   growthbook auth login --web --agent-mode --profile agent-skills --server-url '<API origin>/api'
    ```
 
-   The command opens the browser and then **waits for the user to approve, up to 5 minutes** — run it with a timeout that long, and tell the user a GrowthBook page is opening and what to do there. It prints the sign-in URL (pass it on if the browser didn't open) and never prints a token. Interpret the result:
+   The command opens the browser and then **waits for the user to approve, up to 5 minutes** — run it with a timeout that long, and tell the user a GrowthBook page is opening and what to do there. It prints the sign-in URL (pass it on if the browser didn't open) and never prints a token; `--agent-mode` makes the result machine-readable in every client. Interpret the result:
    - **`"status": "signed_in"`** → done. No `GB_API_KEY` is collected or stored; `gb-call` asks the CLI for a fresh token on each call. Go to step 4.
    - **`command not found`, or `unknown flag: --web`** → the CLI is missing or too old. Say so, point to <https://github.com/growthbook/cli#cli-installation>, and offer to continue with an API key now.
    - **`does not offer browser sign-in`** → this self-hosted server has the OAuth server turned off. Continue with an API key.
@@ -157,7 +157,7 @@ Resolve the bundled helper for the current client before using it: under the Cla
 6. **Report.** Tell the user:
    - Where the file is (`~/.config/growthbook/.env`).
    - What's in it (mask the API key — show only last 4), or that the skills use the browser sign-in and no key is stored in the file.
-   - For a browser sign-in: it renews itself, and they can end it with `growthbook auth logout --profile agent-skills` or from Personal Access Tokens in GrowthBook.
+   - For a browser sign-in: it renews itself, and they can end it with `growthbook profiles remove agent-skills` or from Personal Access Tokens in GrowthBook. (Not `growthbook auth logout`: that also clears the credentials they keep for their own CLI use.)
    - The trusted UI origin that `gb-call app-origin` returns.
    - That env vars take precedence over the file (so CI / one-off overrides keep working).
    - That re-running the **gb-setup** skill updates the file.
