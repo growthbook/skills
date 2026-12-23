@@ -122,7 +122,7 @@ Users often describe metrics in legacy terms. Map their wording with the table b
 | `goal: "decrease"` | `inverse: true` |
 | conversion window or delay in hours | `windowSettings: { type: "conversion", windowValue, windowUnit: "hours", delayValue, delayUnit: "hours" }` |
 | `cap`, or `capping` with `capValue` | `cappingSettings: { type, value }` |
-| `ignoreNulls`, converted users only | `metricType: "ratio"` with a `denominator` of `column: "$$distinctUsers"` on the same fact table (step 6); a row filter doesn't drop users |
+| `ignoreNulls`, converted users only | `metricType: "ratio"` with a `denominator` of `column: "$$distinctUsers"` on the same fact table and a denominator row filter of `{numerator column} != 0` (step 6). Tell the user this is a close match: a user whose non-zero rows sum to 0 still counts |
 | a denominator metric ID | `metricType: "ratio"` with a `denominator` object (step 6) |
 | SQL on the metric | a fact table (steps 2 and 3) |
 
