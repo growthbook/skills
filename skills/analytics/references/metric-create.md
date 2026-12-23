@@ -122,7 +122,7 @@ Users often describe metrics in legacy terms. Map their wording with the table b
 | `goal: "decrease"` | `inverse: true` |
 | conversion window or delay in hours | `windowSettings: { type: "conversion", windowValue, windowUnit: "hours", delayValue, delayUnit: "hours" }` |
 | `cap`, or `capping` with `capValue` | `cappingSettings: { type, value }` |
-| `ignoreNulls` | a row filter in `numerator.rowFilters` |
+| `ignoreNulls`, converted users only | `metricType: "ratio"` with a `denominator` of `column: "$$distinctUsers"` on the same fact table (step 6); a row filter doesn't drop users |
 | a denominator metric ID | `metricType: "ratio"` with a `denominator` object (step 6) |
 | SQL on the metric | a fact table (steps 2 and 3) |
 
@@ -239,7 +239,7 @@ echo '{
 
 Give the user the metric ID, what it measures in one line, and the fact-table ID if one was created. Provide the corresponding GrowthBook UI links when the host is known.
 
-State explicitly that analysis settings came from organization defaults and should be reviewed in the UI before the metric is used to make experiment decisions.
+Name each analysis setting you sent, such as `cappingSettings` or `windowSettings`. State that every other setting came from organization defaults and should be reviewed in the UI before the metric is used to make experiment decisions.
 
 ## Guardrails
 
