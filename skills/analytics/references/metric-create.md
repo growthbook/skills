@@ -59,7 +59,7 @@ Resolve the datasource and the identifier types it supports:
 gb-call GET /api/v1/data-sources
 ```
 
-Read `settings.userIdTypes[].userIdType` from the target datasource. These are the only values the fact table's `userIdTypes` accepts; do not assume `user_id`.
+Pick a datasource whose `type` is not `mixpanel` or `google_analytics`; a fact table needs a SQL datasource. Read `identifierTypes[].id` from the target datasource. These are the only values the fact table's `userIdTypes` accepts; do not assume `user_id`.
 
 Write SQL returning one row per event, including each identifier column and a timestamp. Show the SQL and payload to the user before creating anything:
 
@@ -236,7 +236,8 @@ State explicitly that analysis settings came from organization defaults and shou
 - **A quantile requires `quantileSettings` at model validation time.** The request schema marks it optional, but creation fails without it. `quantile` must be from 0.001 through 0.999 in increments of 0.001.
 - **Do not send `datasource` on a fact metric.** It is derived from the primary fact table. A ratio denominator may use another fact table only when both tables use the same datasource.
 - **Funnel, compound, quantile, and retention metrics are premium features.** Their model validation fails when the organization lacks `funnel-metrics`, `compound-metrics`, `quantile-metrics`, or `retention-metrics`, respectively.
-- **`userIdTypes` must exist on the datasource.** Read them from `GET /api/v1/data-sources`; an unknown value fails with `Invalid userIdType: <value>`.
+- **A fact table needs a SQL datasource.** `POST /api/v1/fact-tables` returns a `400` (`Fact Tables need a SQL Data Source. <name> doesn't use SQL.`) for a `mixpanel` or `google_analytics` datasource, and nothing is created. Tell the user and ask for a SQL datasource instead of retrying.
+- **`userIdTypes` must exist on the datasource.** Read them from `identifierTypes[].id` in `GET /api/v1/data-sources`; an unknown value fails with `Invalid userIdType: <value>`.
 - **Fact-table column detection is conditional and asynchronous.** When `columnRefreshPending` is true, wait for detection. Supplied complete column definitions may already be present in the create response, so do not assume `columns[]` is always empty.
 - **Project IDs are validated on create.** Resolve project names with `GET /api/v1/projects`.
 - **Auto-slice columns and `metricAutoSlices` require an enterprise license.** Aggregated fact-table settings require the data pipeline feature.
