@@ -86,7 +86,8 @@ Resolve the bundled helper for the current client before using it: under the Cla
 
    Interpret the result:
    - **2xx** → credentials work. Move on.
-   - **401 / 403** → "Authentication failed. The API key is invalid, expired, or has been revoked. Generate a fresh one at `<url-from-step-2>` and try again." Loop back to step 2.
+   - **403 with a body containing "has been suspended"** → The user's account or organization is suspended. Relay the body's message and stop. A fresh key does not lift a suspension.
+   - **Any other 401 / 403** → "Authentication failed. The API key is invalid, expired, or has been revoked. Generate a fresh one at `<url-from-step-2>` and try again." Loop back to step 2.
    - **404 on a `growthbook.io` host** → "Got a 404 from `api.growthbook.io`. If you're actually on self-hosted, set `GB_API_URL` to your API base URL." Loop back to step 3.
    - **Network error / DNS** → "Couldn't reach `<host>`. Check the URL and your network." Surface the raw error.
 
