@@ -95,6 +95,8 @@ gb-call GET '/api/v1/attributes?projectId=<flag-project-id>'
 gb-call GET /api/v1/attributes
 ```
 
+If the flag also targets other Projects (`targetingProjects` on the flag, or `projects` on the rule), run the first request once per Project and offer only the attributes returned for every Project. When the organization requires registered attributes and matches them to all Projects, the server returns `400` ("not available in every Project this rule reaches") for an attribute scoped to only some of them.
+
 Surface the returned list to the user grouped by type, with notable metadata called out:
 
 ```
