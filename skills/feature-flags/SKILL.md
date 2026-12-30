@@ -48,6 +48,7 @@ These hold across every flag workflow. The reference files assume them.
 - **Thread the draft version through a chain.** When several write workflows run in sequence in one session, carry the `version` returned by the previous step instead of re-sending `new`. `new` auto-creates or reuses a draft, which can silently pick up a teammate's concurrent draft mid-chain. Only fall back to `new` (or `/revisions/latest?mine=true`) on a fresh start.
 - **POSTing `rules` replaces the entire array.** The v2 rules array is top-level and scoped by `environments` or `allEnvironments`. GET the current rules first for any partial edit.
 - **`defaultValue` is always a string,** whatever the flag's value type.
+- **A flag's change history is the audit log:** `GET /api/v1/audits?entityType=feature&entityId=<key>` (newest first, includes its revisions; needs permission to view audit logs). `GET /api/v2/features/<key>/revisions/<version>/log` is the activity log of one revision, so an empty result there doesn't mean the flag has no history.
 - **Show users the flag key** (the `id`), never an internal Mongo id. Link to the UI path `/features/<key>`.
 - **UI links are root-relative paths.** Never infer the GrowthBook UI origin from `GB_API_URL`; API and UI origins need not share a hostname. A runtime with a trusted app origin may resolve the path; otherwise surface the root-relative path without guessing.
 - **Print deep links, don't open them.** This skill has no browser grant on purpose — surface the path and let the user click when its runtime can resolve it.
