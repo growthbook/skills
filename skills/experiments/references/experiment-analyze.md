@@ -61,7 +61,7 @@ Fetch results, refresh the snapshot only when the cached data is over 24 hours o
    **3a. POST a snapshot.** Optional body fields shape what gets computed; pass the same `phase` / `dimension` the user asked for in step 1:
 
    - `phase` (integer, 0-indexed): pick a specific phase if the experiment has multiple — e.g., re-analyze the pre-ramp phase after the experiment has ramped up. Defaults to the latest phase.
-   - `dimension` (string): break the results down. Built-in: `"pre:date"`, `"pre:activation"`. For a configured Unit Dimension, use its ID (e.g. `"dim_abc123"`). For an Experiment Dimension, prefix with `"exp:"` (e.g. `"exp:country"`).
+   - `dimension` (string): break the results down. Built-in: `"pre:date"`, `"pre:activation"`. For a SQL Dimension, use its ID (e.g. `"dim_abc123"`). For an Exposure Dimension, prefix with `"exp:"` (e.g. `"exp:country"`).
 
    ```bash
    echo '{}' | gb-call POST /api/v1/experiments/<experiment-id>/snapshot -
