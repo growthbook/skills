@@ -25,9 +25,9 @@ Scheduling applies to `force` and `rollout` rule types. It does not apply to `ex
 
 GrowthBook supports two scheduling mechanisms on rules:
 
-**Simple schedule** (`schedule` field on rule creation) — the preferred approach. Specify `startDate` and/or `endDate` as ISO 8601 timestamps. The server sets up the underlying `scheduleRules` automatically.
+**Simple schedule** (`schedule` field on rule creation or edit) — the way to schedule a rule. Specify `startDate` and/or `endDate` as ISO 8601 timestamps. The server stages a ramp schedule with no steps on the draft and sets `pendingRamp: "create"` on the rule.
 
-**Legacy `scheduleRules`** — a 2-element array `[start, end]` where each element is `{ timestamp: "<ISO 8601 or null>", enabled: <bool> }`. Still accepted by the API; the simple `schedule` field is cleaner for new rules.
+**Legacy `scheduleRules`** — a 2-element array `[start, end]` where each element is `{ timestamp: "<ISO 8601 or null>", enabled: <bool> }`. Deprecated: a ramp schedule with no steps replaces it. Rules can still return it, but the v2 rule edit endpoint rejects `scheduleRules` and `scheduleType`. Use `schedule`.
 
 ## How the OFF state works
 
@@ -106,24 +106,22 @@ This means:
 
 2. **Collect the schedule times** (same as Path A step 2).
 
-3. **Build the scheduleRules patch:**
+3. **Build the payload:**
    ```json
    {
-     "scheduleRules": [
-       { "timestamp": "2026-05-30T00:00:00-05:00", "enabled": true },
-       { "timestamp": "2026-12-26T00:00:00-05:00", "enabled": false }
-     ],
-     "scheduleType": "schedule"
+     "rule": {},
+     "schedule": {
+       "startDate": "2026-05-30T00:00:00-05:00",
+       "endDate": "2026-12-26T00:00:00-05:00"
+     }
    }
    ```
-   - Element 0: the start event (`enabled: true` — rule turns on at this time)
-   - Element 1: the end event (`enabled: false` — rule turns off at this time)
-   - Use `null` for a timestamp to omit that bound (open-ended start or end)
-   - `scheduleType` must be `"schedule"`
+   - `rule` is required; `{}` leaves the rule's own fields unchanged
+   - Omit `startDate` or `endDate` if no bound on that side
 
-4. **Apply the patch:**
+4. **Apply the payload:**
    ```bash
-   echo '<patch>' | gb-call PUT /api/v2/features/<flag-id>/revisions/new/rules/<rule-id> -
+   echo '<payload>' | gb-call PUT /api/v2/features/<flag-id>/revisions/new/rules/<rule-id> -
    ```
 
 5. Capture the returned `version`. Hand off to `references/flag-publish.md`.
@@ -131,16 +129,10 @@ This means:
 ### Path C — Remove a schedule from a rule
 
 ```bash
-echo '{
-  "scheduleRules": [
-    { "timestamp": null, "enabled": true },
-    { "timestamp": null, "enabled": false }
-  ],
-  "scheduleType": "none"
-}' | gb-call PUT /api/v2/features/<flag-id>/revisions/new/rules/<rule-id> -
+gb-call DELETE /api/v2/features/<flag-id>/revisions/new/rules/<rule-id>/ramp-schedule
 ```
 
-Setting all timestamps to `null` and `scheduleType: "none"` clears the schedule. The rule becomes always-active (subject to its `enabled` field and conditions).
+This clears a schedule still pending on the draft, or stages a detach if a live schedule exists. It returns `404` if the rule has no ramp schedule to remove. The rule becomes always-active (subject to its `enabled` field and conditions) once the draft publishes.
 
 ## Guardrails
 
@@ -149,8 +141,7 @@ Setting all timestamps to `null` and `scheduleType: "none"` clears the schedule.
 - **Place new scheduled rules last.** Rules evaluate top-to-bottom; a scheduled rule that's inactive is simply skipped. If another rule below it serves the ON value unconditionally, that rule fires during the inactive period. For new rules, last position is safest.
 - **The API accepts ISO 8601 with timezone offset.** Send times in the user's local timezone using the offset form: `"2026-12-26T00:00:00-05:00"`. No UTC conversion needed. Confirm the resolved datetime with the user before building the payload — never silently assume a timezone.
 - **Resolve natural-language times explicitly.** Use `currentDate` from context for relative dates ("tomorrow", "next Friday"). For ambiguous phrases ("right after Christmas", "end of the sale"), confirm the exact date and time with the user before proceeding.
-- **`scheduleRules` is a 2-element array.** Element 0 = start event (`enabled: true`), element 1 = end event (`enabled: false`). The server enforces this shape — it is not a list of arbitrary events.
-- **Use `schedule` field for new rules, `scheduleRules` for patching existing ones.**
+- **Send `schedule`, never `scheduleRules` or `scheduleType`.** `scheduleRules` is deprecated, and the v2 rule edit endpoint rejects it and `scheduleType`. Use `schedule` on both rule creation and rule edit.
 - **Scheduled rules must have `enabled: true`.** The schedule controls when the rule is active within the evaluation cycle, but `enabled: false` on the rule overrides the schedule entirely.
 - **Publishing activates the schedule.** If publish is delayed by approvals and the start time passes before the revision goes live, the rule will activate immediately on publish rather than at the scheduled time.
 - **For multi-step progressive rollouts, use `references/flag-ramp.md`.** This skill handles on/off windows only.
@@ -159,7 +150,8 @@ Setting all timestamps to `null` and `scheduleType: "none"` clears the schedule.
 
 - `GET /api/v2/features/:id` — fetch flag and current rules
 - `POST /api/v2/features/:id/revisions/new/rules` — create rule with `schedule` field (body includes `rule` + `schedule`)
-- `PUT /api/v2/features/:id/revisions/new/rules/:ruleId` — patch existing rule's `scheduleRules` and `scheduleType`
+- `PUT /api/v2/features/:id/revisions/new/rules/:ruleId` — add a schedule to an existing rule (body includes `rule` + `schedule`)
+- `DELETE /api/v2/features/:id/revisions/new/rules/:ruleId/ramp-schedule` — remove a schedule from a rule
 
 ## Handoffs
 
