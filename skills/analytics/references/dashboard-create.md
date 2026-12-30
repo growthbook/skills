@@ -93,7 +93,7 @@ gb-call GET /api/v1/fact-tables/<factTableId>
 
 ### 5. Look up columns and values
 
-Only when the dashboard needs a breakdown or a row filter. `columns[]` on the fact table gives the column names and datatypes; `topValues` on a string column is the only value lookup the API offers. Take every filter value from `topValues`. When the one you need is absent, ask the user or fall back to a `contains` filter, and say which you did.
+Only when the dashboard needs a breakdown or a row filter. `columns[]` on the fact table gives the column names and datatypes; `topValues` on a string column is the only value lookup the API offers. Take every filter value from `topValues`. A column with `disableTopValues: true` has no `topValues`; treat it as absent. When the one you need is absent, ask the user or fall back to a `contains` filter, and say which you did.
 
 ### 6. Build the blocks
 
