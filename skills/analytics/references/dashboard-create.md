@@ -137,7 +137,7 @@ If the `400` says the dashboard builder is not enabled or that a draft needs a P
 
 The path whenever you were not told this GrowthBook has dashboard drafts. Here a dashboard is created whole and is saved as soon as it exists.
 
-Send the step 7 payload with two changes: no `isDraft`, and `blocks` holding every block from step 6 in the order they should read. First say what the dashboard will contain and that it is saved with the sharing shown as soon as it is created, and get a yes.
+Send the step 7 payload with two changes: no `isDraft`, and `blocks` holding every block from step 6 in the order they should read, each with the `layout` worked out under **Layout**. First say what the dashboard will contain and that it is saved with the sharing shown as soon as it is created, and get a yes.
 
 ```bash
 echo '<dashboard-json>' | gb-call POST /api/v2/dashboards -
@@ -159,6 +159,7 @@ echo '<dashboard-json>' | gb-call POST /api/v2/dashboards -
       "type": "metric-exploration",
       "title": "Revenue",
       "description": "Total revenue in the period.",
+      "layout": { "x": 0, "y": 0, "w": 8, "h": 4 },
       "config": { "...": "a bigNumber metric config" }
     }
   ]
@@ -305,9 +306,33 @@ The per-experiment result blocks — `experiment-metric`, `experiment-dimension`
 
 ## Layout
 
-Leave `layout` off every block. The dashboard places them in the order you list them and sizes each for its content: `bigNumber` tiles three to a row, charts two to a row, tables, funnels and `markdown` full width, each row stretched to fill the grid. So list blocks in reading order — KPI tiles first, then charts, then tables.
+The grid is 24 columns wide and a row is 40px tall. A block's `layout: { x, y, w, h }` has `x` and `w` in columns, `y` and `h` in rows. Who works it out depends on the path.
 
-Send a `layout: { x, y, w, h }` only when the user asks for a size or position, in any words: "make revenue full width", "put signups next to orders", "taller", "move the table to the top". The grid is 24 columns wide and a row is 40px tall; `x` and `w` are in columns, `y` and `h` in rows.
+**In a draft (steps 7 to 9), leave `layout` off every block.** The dashboard places them in the order they are added and sizes each for its content: `bigNumber` tiles three to a row, charts two to a row, tables, funnels and `markdown` full width, each row stretched to fill the grid. So list blocks in reading order — KPI tiles first, then charts, then tables.
+
+**In the one-call create (7a), give every block a `layout`.** Without drafts the dashboard does not arrange blocks: one sent without a `layout` gets a row of its own at its default size, so three KPI tiles would stack in a column. Size each block from this table:
+
+| Block | `w` | `h` |
+| --- | --- | --- |
+| KPI tile (`bigNumber`) | 8 | 4 |
+| Chart | 12 | 8 |
+| Table or funnel | 24 | 8 |
+| A `markdown` block the user asked for | 24 | 3 |
+
+To place them: walk the blocks in reading order, filling a row left to right while the widths still fit in 24, then start a new row. `x` is the running total of widths in the current row; `y` is the running total of the heights of the rows above; a row is as tall as its tallest block. A row that falls short of 24 is stretched to fill it: a chart with no partner takes `w: 24`, two KPI tiles `w: 12` each.
+
+Three KPI tiles then one chart:
+
+```json
+[
+  { "x": 0, "y": 0, "w": 8, "h": 4 },
+  { "x": 8, "y": 0, "w": 8, "h": 4 },
+  { "x": 16, "y": 0, "w": 8, "h": 4 },
+  { "x": 0, "y": 4, "w": 24, "h": 8 }
+]
+```
+
+**On either path, the user's own words about size or position decide the `layout`**: "make revenue full width", "put signups next to orders", "taller", "move the table to the top". In a draft that is the only time you send one.
 
 | The user says | `layout` |
 | --- | --- |
