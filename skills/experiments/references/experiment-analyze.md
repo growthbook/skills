@@ -46,6 +46,7 @@ Fetch results, refresh the snapshot only when the cached data is over 24 hours o
    - `id` — the snapshot ID; used in step 3 if a refresh is needed.
    - `dateUpdated` — ISO timestamp of when this snapshot was created. Drives the staleness check in step 2.
    - The per-variation metric data itself (lift estimates, intervals, sample sizes) — what step 4 interprets.
+   - Each variation's `variationId` and `variationName` on the entries under `result.results[].metrics[].variations[]` — label metric data by these, not by array position or the order of `experiment.variations`. An entry with no `variationId` or `variationName` belongs to a variation removed after the snapshot ran; report its data as unlabeled and don't assign it to another variation.
 
    If the response errors with `"No results found for that experiment"`, the experiment has been started but no snapshot exists yet (the auto-refresh hasn't run, or you've filtered to a phase/dimension that's never been snapshotted). Skip step 2 and jump straight to step 3.
 
