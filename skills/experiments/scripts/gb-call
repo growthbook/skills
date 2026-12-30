@@ -4,6 +4,7 @@
 // Every `growthbook` plugin skill calls this. Reads GB_API_KEY (and optional
 // GB_API_URL / GB_APP_URL) from env first, falling back to ~/.config/growthbook/.env
 // when env vars are unset. Env always wins over the file (POSIX convention).
+// With no GB_API_KEY anywhere, it uses the GrowthBook CLI's browser sign-in.
 // On non-2xx, writes a targeted error to stderr that points at the gb-setup skill
 // when the failure looks like a config problem.
 //
@@ -21,7 +22,9 @@
 // Config sources (in precedence order):
 //   1. process.env.GB_API_KEY / GB_API_URL / GB_APP_URL
 //   2. ~/.config/growthbook/.env  (KEY=value per line; written by gb-setup)
+//   3. For the credential only: `growthbook auth token` (browser sign-in made by gb-setup)
 
+const { execFileSync } = require("node:child_process");
 const { readFileSync, existsSync } = require("node:fs");
 const { homedir } = require("node:os");
 const { join } = require("node:path");
@@ -97,8 +100,28 @@ function isCloudApiOrigin(value) {
   }
 }
 
+// The CLI profile gb-setup signs in to. Dedicated, so the skills never use or
+// overwrite a sign-in the user keeps for their own CLI work.
+const CLI_PROFILE = "agent-skills";
+
+// Ask the GrowthBook CLI for the access token of its browser sign-in. The CLI
+// renews the token when needed and refuses if the sign-in was issued by a
+// different server than apiOrigin. Returns "" when there is no usable sign-in
+// (CLI missing or too old, never signed in, sign-in expired or revoked).
+function cliAccessToken(apiOrigin) {
+  try {
+    return execFileSync(
+      "growthbook",
+      ["auth", "token", "--profile", CLI_PROFILE, "--server-url", `${apiOrigin}/api`, "--no-update-check"],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 60_000 },
+    ).trim();
+  } catch {
+    return "";
+  }
+}
+
 const fileEnv = loadEnvFile();
-const apiKey = process.env.GB_API_KEY || fileEnv.GB_API_KEY;
+let apiKey = process.env.GB_API_KEY || fileEnv.GB_API_KEY;
 const apiUrl = process.env.GB_API_URL || fileEnv.GB_API_URL || CLOUD_API_ORIGIN;
 const appUrl = process.env.GB_APP_URL || fileEnv.GB_APP_URL;
 const [method, path, bodyArg] = process.argv.slice(2);
@@ -128,10 +151,13 @@ if (method?.toLowerCase() === "app-origin") {
   );
 }
 
+const base = apiUrl.replace(/\/$/, "");
+
+if (!apiKey) apiKey = cliAccessToken(base);
 if (!apiKey) {
   die(
-    "GB_API_KEY is not set.\n" +
-      "Run the gb-setup skill to configure it, or export GB_API_KEY in your shell.",
+    "GB_API_KEY is not set and there is no GrowthBook CLI browser sign-in to use.\n" +
+      "Run the gb-setup skill to sign in, or export GB_API_KEY in your shell.",
   );
 }
 
@@ -145,7 +171,6 @@ if (CONTROL_RE.test(apiKey)) {
       "Re-run the gb-setup skill to set a clean value.",
   );
 }
-const base = apiUrl.replace(/\/$/, "");
 
 if (!method || !path) {
   die("Usage: gb-call <METHOD> <PATH> [BODY_FILE | -]\n       gb-call app-origin");
@@ -185,7 +210,7 @@ function explainHttpError(status, statusText, responseBody, requestUrl) {
   if (status === 401 || status === 403) {
     return (
       `HTTP ${status} ${statusText} on ${upperMethod} ${requestUrl}\n` +
-      `Authentication failed. Your GB_API_KEY may be invalid, expired, or revoked.\n` +
+      `Authentication failed. Your API key or browser sign-in may be invalid, expired, or revoked.\n` +
       `Run the gb-setup skill to refresh it.\n` +
       (responseBody ? responseBody + "\n" : "")
     );
